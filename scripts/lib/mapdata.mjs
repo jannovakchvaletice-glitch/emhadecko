@@ -5,8 +5,8 @@
    M hlavní silnice, T silnice II./III. třídy, R místní ulice, s obslužné cesty,
    f chodníky a polní cesty, r železnice, w vodní toky, A vodní plochy, F les,
    G tráva a sady, Z pole, P parky a hřiště, I průmysl, U obchod a služby,
-   L bydlení, b budovy, H hranice okresu */
-export const CLASSES = ['M', 'T', 'R', 's', 'f', 'r', 'w', 'A', 'F', 'G', 'Z', 'P', 'I', 'U', 'L', 'b', 'H'];
+   L bydlení, b budovy, H hranice okresu, y vedlejší a seřaďovací koleje */
+export const CLASSES = ['M', 'T', 'R', 's', 'f', 'r', 'y', 'w', 'A', 'F', 'G', 'Z', 'P', 'I', 'U', 'L', 'b', 'H'];
 export const AREAS = new Set(['A', 'F', 'G', 'Z', 'P', 'I', 'U', 'L', 'b']);
 
 export function classify(t) {
@@ -20,7 +20,7 @@ export function classify(t) {
     if (/^(footway|path|pedestrian|steps|cycleway|track|bridleway)$/.test(h)) return 'f';
     return null;
   }
-  if (t.railway === 'rail') return 'r';
+  if (t.railway === 'rail') return /^(siding|yard|spur|crossover)$/.test(t.service || '') ? 'y' : 'r';
   if (t.building) return 'b';
   if (/^(river|stream|canal)$/.test(t.waterway || '')) return 'w';
   if (t.natural === 'water' || t.waterway === 'riverbank' || /^(reservoir|basin)$/.test(t.landuse || '')) return 'A';
@@ -133,7 +133,7 @@ export function tileKeys(bb, grid) {
 }
 
 // detailní tolerance zjednodušení (m) podle třídy; přehledová vrstva hrubší
-const TOL_DETAIL = { b: 0.6, f: 1.5, s: 1.5, R: 1.5, T: 2, M: 2, r: 2, w: 2, A: 2, F: 3, G: 3, Z: 4, P: 2, I: 3, U: 3, L: 3, H: 5 };
+const TOL_DETAIL = { y: 1.5, b: 0.6, f: 1.5, s: 1.5, R: 1.5, T: 2, M: 2, r: 2, w: 2, A: 2, F: 3, G: 3, Z: 4, P: 2, I: 3, U: 3, L: 3, H: 5 };
 const TOL_OVERVIEW = { M: 15, T: 20, r: 15, w: 20, A: 20, F: 30, Z: 40, L: 25, H: 25 };
 const MIN_AREA_OVERVIEW = { A: 3000, F: 20000, Z: 40000, L: 15000 };
 // do přehledu jen větší vodní toky

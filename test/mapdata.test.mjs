@@ -22,6 +22,7 @@ test('třídění prvků OSM', () => {
   assert.equal(classify({ highway: 'residential' }), 'R');
   assert.equal(classify({ highway: 'track' }), 'f');
   assert.equal(classify({ railway: 'rail' }), 'r');
+  assert.equal(classify({ railway: 'rail', service: 'yard' }), 'y');
   assert.equal(classify({ building: 'yes' }), 'b');
   assert.equal(classify({ landuse: 'farmland' }), 'Z');
   assert.equal(classify({ natural: 'water' }), 'A');

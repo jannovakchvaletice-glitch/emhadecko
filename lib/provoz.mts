@@ -149,7 +149,7 @@ export interface Odjezd {
 export const inBbox = (lat: number, lon: number, b: readonly number[] = BBOX) => lat >= b[0] && lat <= b[2] && lon >= b[1] && lon <= b[3];
 
 export const reverseUrl = (lat: number, lon: number) => `${TRANSITOUS}v1/reverse-geocode?place=${lat},${lon}&type=STOP`;
-export const stoptimesUrl = (stopId: string, n = 16) => `${TRANSITOUS}v5/stoptimes?stopId=${encodeURIComponent(stopId)}&n=${n}&radius=150&language=cs`;
+export const stoptimesUrl = (stopId: string, n = 16, cas?: number) => `${TRANSITOUS}v5/stoptimes?stopId=${encodeURIComponent(stopId)}&n=${n}&radius=150&language=cs` + (cas ? `&time=${encodeURIComponent(new Date(cas).toISOString())}` : '');
 
 // nejbližší zastávka Transitous k bodu (do 300 m)
 export function pickStop(raw: unknown, lat: number, lon: number): { id: string; name: string } | null {
@@ -174,7 +174,7 @@ export function normalizeBoard(raw: any, now: number): Odjezd[] {
     if (!(cas > now - 60_000)) continue;
     list.push({
       cas, plan, zpozdeni: isoD(x.place.departure, x.place.scheduledDeparture), linka: linkaOf(String(x.displayName || '') || lineOf(x)), druh: druhOf(String(x.mode || ''), String(x.displayName || x.routeShortName || '')),
-      smer: String(x.headsign || ''), nastupiste: String(x.place.track || x.place.scheduledTrack || ''), zastavka: String(x.place.name || ''),
+      smer: String(x.headsign || x.tripTo?.name || ''), nastupiste: String(x.place.track || x.place.scheduledTrack || ''), zastavka: String(x.place.name || ''),
       dopravce: String(x.agencyName || ''), trip: String(x.tripId || ''), rt: !!x.realTime,
     });
   }
@@ -193,4 +193,53 @@ export async function fetchJson(url: string, fetcher: typeof fetch = fetch) {
   const r = await fetcher(url, { headers: { 'User-Agent': UA, Referer: REFERER, Accept: 'application/json' } });
   if (!r.ok) throw new Error('Transitous HTTP ' + r.status);
   return r.json();
+}
+
+/* ---------- celá trasa spoje (v5/trip) ---------- */
+export interface Zastavka { n: string; lat: number; lon: number; prij: number | null; odj: number | null; zp: number | null; nast: string }
+export interface Trasa { linka: string; nazev: string; druh: Druh; smer: string; rt: boolean; zastavky: Zastavka[]; g: string; pr: number }
+
+export const tripUrl = (tripId: string) => `${TRANSITOUS}v5/trip?tripId=${encodeURIComponent(tripId)}&language=cs`;
+const ms = (s?: string) => (s ? Date.parse(s) : null);
+const zast = (p: any): Zastavka => ({
+  n: String(p?.name || ''), lat: +p?.lat, lon: +p?.lon, prij: ms(p?.arrival), odj: ms(p?.departure),
+  zp: isoD(p?.departure || p?.arrival, p?.scheduledDeparture || p?.scheduledArrival), nast: String(p?.track || p?.scheduledTrack || ''),
+});
+
+export function normalizeTrip(raw: any): Trasa | null {
+  const l = raw?.legs?.find((x: any) => x.mode !== 'WALK'); if (!l) return null;
+  const nazev = String(l.displayName || l.routeShortName || '?');
+  return {
+    linka: linkaOf(nazev), nazev, druh: druhOf(String(l.mode || ''), nazev), smer: String(l.headsign || l.tripTo?.name || ''), rt: !!l.realTime,
+    zastavky: [l.from, ...(l.intermediateStops || []), l.to].filter(Boolean).map(zast),
+    g: String(l.legGeometry?.points || ''), pr: Number(l.legGeometry?.precision || 6),
+  };
+}
+
+/* ---------- vyhledání spojení (v5/plan) ---------- */
+export interface PlanUsek { pesky: boolean; z: string; do: string; zLat: number; zLon: number; doLat: number; doLon: number; odj: number; prij: number; zp: number | null;
+  linka?: string; nazev?: string; druh?: Druh; smer?: string; trip?: string; zastavek?: number; metru?: number; g: string; pr: number }
+export interface Spojeni { odj: number; prij: number; prestupy: number; useky: PlanUsek[] }
+
+export function planUrl(z: [number, number], k: [number, number], cas: number, prijezd: boolean) {
+  return `${TRANSITOUS}v5/plan?fromPlace=${z[0]},${z[1]}&toPlace=${k[0]},${k[1]}&time=${encodeURIComponent(new Date(cas).toISOString())}` +
+    `&arriveBy=${prijezd}&numItineraries=5&maxPreTransitTime=900&maxPostTransitTime=900&language=cs`;
+}
+
+export function normalizePlan(raw: any): Spojeni[] {
+  const out: Spojeni[] = [];
+  for (const it of raw?.itineraries || []) {
+    const legs = (it.legs || []).filter((l: any) => l.mode !== 'BIKE' && l.mode !== 'CAR');
+    if (legs.some((l: any) => l.cancelled)) continue;
+    const useky: PlanUsek[] = legs.map((l: any) => {
+      const base = { z: String(l.from?.name || ''), do: String(l.to?.name || ''), zLat: +l.from?.lat, zLon: +l.from?.lon, doLat: +l.to?.lat, doLon: +l.to?.lon,
+        odj: Date.parse(l.startTime), prij: Date.parse(l.endTime), zp: isoD(l.startTime, l.scheduledStartTime), g: String(l.legGeometry?.points || ''), pr: Number(l.legGeometry?.precision || 6) };
+      if (l.mode === 'WALK') return { pesky: true, ...base, metru: Math.round(l.distance || 0) };
+      const nazev = String(l.displayName || l.routeShortName || '?');
+      return { pesky: false, ...base, linka: linkaOf(nazev), nazev, druh: druhOf(String(l.mode || ''), nazev), smer: String(l.headsign || l.tripTo?.name || ''), trip: String(l.tripId || ''), zastavek: (l.intermediateStops || []).length + 1 };
+    });
+    if (!useky.some(u => !u.pesky)) continue;
+    out.push({ odj: Date.parse(it.startTime), prij: Date.parse(it.endTime), prestupy: Number(it.transfers || 0), useky });
+  }
+  return out.sort((a, b) => a.prij - b.prij || b.odj - a.odj);
 }

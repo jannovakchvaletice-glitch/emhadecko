@@ -101,3 +101,31 @@ test('párování zastávky: nejbližší do 300 m', () => {
   assert.equal(inBbox(49.95, 15.27), true);
   assert.equal(inBbox(50.08, 14.42), false);
 });
+
+import { normalizeTrip, normalizePlan, planUrl } from '../lib/provoz.mts';
+
+test('trasa spoje', () => {
+  const p = (n: string, a?: string, d?: string) => ({ name: n, lat: 49.9, lon: 15.3, arrival: a, departure: d, scheduledDeparture: d, scheduledArrival: a });
+  const t = normalizeTrip({ legs: [{ mode: 'REGIONAL_RAIL', displayName: 'S28 (Os 19208)', headsign: 'Kutná Hora hlavní nádraží', realTime: false,
+    from: p('Zruč nad Sázavou', undefined, T('06:00')), intermediateStops: [p('Chabeřice', T('06:05'), T('06:06'))], to: p('Kutná Hora hlavní nádraží', T('06:50')),
+    legGeometry: { points: 'abc', precision: 6 } }] })!;
+  assert.equal(t.linka, 'S28');
+  assert.equal(t.zastavky.length, 3);
+  assert.equal(t.zastavky[2].odj, null);
+  assert.equal(t.pr, 6);
+  assert.equal(normalizeTrip({ legs: [] }), null);
+});
+
+test('vyhledání spojení', () => {
+  const it = { startTime: T('06:38'), endTime: T('07:08'), transfers: 0, legs: [
+    { mode: 'WALK', from: { name: 'START', lat: 49.95, lon: 15.27 }, to: { name: 'Kutná Hora,městské nádraží', lat: 49.95, lon: 15.27 }, startTime: T('06:38'), endTime: T('06:42'), distance: 255, legGeometry: { points: '', precision: 6 } },
+    { mode: 'BUS', displayName: '705', headsign: 'Čáslav,obchodní centrum', tripId: 'x', from: { name: 'Kutná Hora,městské nádraží' }, to: { name: 'Čáslav,u mostu' }, startTime: T('06:42'), endTime: T('07:03'), scheduledStartTime: T('06:42'), intermediateStops: [{}, {}, {}], legGeometry: { points: 'y', precision: 6 } },
+    { mode: 'WALK', from: { name: 'Čáslav,u mostu' }, to: { name: 'END' }, startTime: T('07:03'), endTime: T('07:08'), distance: 340, legGeometry: { points: '', precision: 6 } },
+  ] };
+  const s = normalizePlan({ itineraries: [it, { ...it, legs: [it.legs[0]] }] });
+  assert.equal(s.length, 1);
+  assert.equal(s[0].useky[1].linka, '705');
+  assert.equal(s[0].useky[1].zastavek, 4);
+  assert.equal(s[0].useky[0].metru, 255);
+  assert.match(planUrl([49.95, 15.27], [49.91, 15.39], now, true), /arriveBy=true/);
+});

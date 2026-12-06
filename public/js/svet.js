@@ -100,6 +100,7 @@ export class Svet {
     const roads = [['s', 4, 0.25], ['R', 7, 0.08], ['T', 9, 0], ['M', 12, 0]].filter(r => s > r[2]);
     for (const [c, m] of roads) line(c, C.okraj, wM(m, c === 'M' ? 2.5 : 1.6, 40) + px(s > 0.3 ? 2.5 : 1.2));
     for (const [c, m] of roads) line(c, C[c], wM(m, c === 'M' ? 2.5 : 1.6, 40));
+    if (s > 0.3) line('y', C.prazce, px(1.2));
     if (s > 0.15) line('r', C.prazce, px(Math.min(9, Math.max(5, 4 * s * 2))), [px(1.6), px(4)]);
     line('r', C.koleje, px(s > 0.15 ? 1.8 : 1.6));
     if (s > 0.25) {
