@@ -1,0 +1,6 @@
+# Statický web ve složce public/, serverové funkce v netlify/functions/
+[build]
+  publish = "public"
+
+[functions]
+  node_bundler = "esbuild"
