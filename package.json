@@ -1,0 +1,13 @@
+{
+  "name": "emhadecko",
+  "private": true,
+  "type": "module",
+  "description": "emhadecko – hra pro děti: plánování cesty veřejnou dopravou v okrese Kutná Hora a jízda naživo.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.mjs && node --experimental-strip-types --test test/*.test.mts",
+    "data": "node scripts/okres.mjs"
+  },
+  "dependencies": { "@netlify/blobs": "^11.1.12" },
+  "devDependencies": { "@netlify/functions": "^6.1.2" }
+}

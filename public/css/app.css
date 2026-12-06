@@ -1,0 +1,57 @@
+/* emhadecko – styl C „kreslená mapa“ */
+@font-face{font-family:"Patrick Hand";font-weight:400;font-display:swap;src:url(/fonts/patrick-hand-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Patrick Hand";font-weight:400;font-display:swap;src:url(/fonts/patrick-hand-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Nunito;font-weight:400;font-display:swap;src:url(/fonts/nunito-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Nunito;font-weight:400;font-display:swap;src:url(/fonts/nunito-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Nunito;font-weight:800;font-display:swap;src:url(/fonts/nunito-latin-800-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Nunito;font-weight:800;font-display:swap;src:url(/fonts/nunito-latin-ext-800-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+
+:root{--papir:#fbf3df;--karta:#fffbf0;--ink:#4a3628;--hneda:#6b4f3a;--acc:#d9653b;--modra:#3e7cb1;--vlak:#8e5db8;--bus:#f2b134;--mhd:#3e7cb1;--stin:3px 4px 0 rgba(107,79,58,.28)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--papir);color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#mapa{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#mapa:active{cursor:grabbing}
+.karta{background:var(--karta);border:2px solid var(--hneda);border-radius:10px;box-shadow:var(--stin)}
+button{font:inherit;color:inherit;cursor:pointer}
+
+#hlava{position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;max-width:calc(100vw - 24px)}
+#hlava .maskot{width:52px;height:52px;flex:0 0 auto}
+#hlava h1{margin:0;font:400 30px/1 "Patrick Hand",system-ui;color:var(--acc)}
+#hlava p{margin:2px 0 0;font-size:13px;font-weight:800}
+#hlava .ukazka{color:#9a4a00}
+
+#filtry{position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px}
+.f{min-width:112px;min-height:44px;border:2px solid var(--hneda);border-radius:10px;box-shadow:2px 3px 0 rgba(107,79,58,.3);font-weight:800;padding:0 12px}
+.f.vlak{background:var(--vlak);color:#fff}.f.bus{background:var(--bus)}.f.mhd{background:var(--mhd);color:#fff}.f.mista{background:var(--karta)}
+.f[aria-pressed=false]{background:var(--karta);color:#8a7a6a;text-decoration:line-through;box-shadow:none}
+
+#zoom{position:fixed;left:12px;bottom:calc(36px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+#zoom button{width:46px;height:46px;background:var(--karta);border:2px solid var(--hneda);border-radius:10px;box-shadow:2px 3px 0 rgba(107,79,58,.3);font-size:24px;font-weight:800;line-height:1}
+
+#panel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(36px + env(safe-area-inset-bottom));width:min(440px,calc(100vw - 24px));max-height:min(60vh,520px);overflow:auto;padding:14px 16px 12px}
+#zavrit{position:absolute;right:8px;top:6px;width:40px;height:40px;border:0;background:none;font-size:28px;line-height:1;color:var(--hneda)}
+#panel h2{margin:0 36px 2px 0;font:400 26px/1.1 "Patrick Hand",system-ui;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#panel .smer{margin:0 0 8px;font-weight:700;color:#6b5a4a}
+#panel dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:6px 0}
+#panel dt{color:#7a6a5a;font-weight:700}#panel dd{margin:0;font-weight:800}
+#panel .pozn{color:#7a6a5a;font-weight:700}
+#panel .tip{margin:10px 0 0;padding:8px 10px;background:#eef3fa;border-radius:8px;font-size:14px}
+.linka{display:inline-block;min-width:44px;text-align:center;padding:3px 8px;border:2px solid var(--hneda);border-radius:8px;font:800 15px/1.2 Nunito,system-ui}
+.linka.vlak{background:var(--vlak);color:#fff}.linka.bus{background:var(--bus)}.linka.mhd{background:var(--mhd);color:#fff}
+.tab{width:100%;border-collapse:collapse}
+.tab td{padding:6px 4px;border-top:1.5px dashed #d8c7a8;vertical-align:middle}
+.tab .sm{font-weight:700}.tab small{display:block;font-size:12px;color:#7a6a5a}
+.tab .cas{font-weight:800;text-align:right;white-space:nowrap}.tab .cas small{display:inline;margin-left:4px}
+.tab .za{text-align:right;white-space:nowrap;font-size:13px;color:#6b5a4a}
+.pozde{color:#b3261e!important;font-weight:800}.vcas{color:#1f7a3f;font-weight:800}.sede{color:#7a6a5a}
+
+#zdroje{position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom));max-width:calc(100vw - 16px);background:rgba(255,251,240,.92);border-radius:6px;padding:3px 8px;font-size:11px;text-align:right}
+#zdroje a{color:var(--modra)}
+@media (max-width:560px){
+#hlava{right:12px}#hlava .maskot{width:42px;height:42px}#hlava h1{font-size:26px}
+#filtry{top:calc(106px + env(safe-area-inset-top));left:12px;right:12px;flex-direction:row;gap:6px}
+.f{flex:1;min-width:0;min-height:40px;padding:0 4px;font-size:14px}
+#zoom{left:auto;right:12px;bottom:calc(52px + env(safe-area-inset-bottom))}
+#panel{bottom:calc(44px + env(safe-area-inset-bottom));max-height:55vh}
+#zdroje{font-size:10px;left:8px;text-align:center}
+}
