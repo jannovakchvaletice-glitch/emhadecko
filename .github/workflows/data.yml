@@ -1,4 +1,5 @@
-# Stáhne mapová data okresu z OpenStreetMap (Overpass) a uloží je do public/data/okres/.
+# Mapová data okresu Kutná Hora z OpenStreetMap: balík ČR od Geofabriku → výřez okresu nástrojem osmium
+# → zpracování skriptem scripts/okres.mjs → public/data/okres/.
 # Běží po změně datových skriptů, jednou měsíčně a ručně (Actions → Mapová data okresu → Run workflow).
 name: Mapová data okresu
 
@@ -6,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['scripts/okres.mjs', 'scripts/lib/**']
+    paths: ['scripts/okres.mjs', 'scripts/lib/**', '.github/workflows/data.yml']
   schedule:
     - cron: '17 3 1 * *'
 
@@ -17,19 +18,40 @@ concurrency:
   group: mapova-data
   cancel-in-progress: false
 
+env:
+  # relace hranice „okres Kutná Hora“ v OpenStreetMap
+  OKRES_RELACE: '441861'
+
 jobs:
   data:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Stažení a zpracování dat
+      - name: Nástroj osmium
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - name: Stažení a výřez dat OSM
+        run: |
+          set -eo pipefail
+          : > $GITHUB_WORKSPACE/scripts/okres-posledni-beh.log
+          mkdir -p /tmp/osm && cd /tmp/osm
+          {
+            curl -fsSL --retry 3 -o cz.pbf https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
+            ls -la cz.pbf
+            osmium getid -r -t cz.pbf r$OKRES_RELACE -o hranice.pbf
+            osmium export hranice.pbf --geometry-types=polygon -o hranice.geojson
+            osmium extract -p hranice.geojson -s smart cz.pbf -o okres.pbf
+            osmium tags-filter okres.pbf nwr/highway nwr/railway nwr/waterway nwr/natural nwr/landuse nwr/leisure nwr/building nwr/amenity nwr/shop nwr/office nwr/historic nwr/tourism nwr/public_transport n/place -o filtr.pbf
+            osmium export filtr.pbf -f geojsonseq -o okres.geojsonseq
+            ls -la
+          } 2>&1 | tee -a $GITHUB_WORKSPACE/scripts/okres-posledni-beh.log
+      - name: Zpracování dat
         run: |
           set -o pipefail
-          node scripts/okres.mjs 2>&1 | tee scripts/okres-posledni-beh.log
+          node scripts/okres.mjs /tmp/osm/hranice.geojson /tmp/osm/okres.geojsonseq 2>&1 | tee -a scripts/okres-posledni-beh.log
       - name: Uložení do repozitáře
         if: always()
         run: |

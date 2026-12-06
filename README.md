@@ -11,7 +11,7 @@ Vzdělávací hra pro děti: jak naplánovat cestu veřejnou dopravou v okrese K
   - `data/okres/` – data okresu z OpenStreetMap (vytváří je GitHub Actions), `data/demo-kh/` – záložní výřez Kutné Hory
 - `netlify/functions/` – `GET /api/vozidla` (vozidla v okrese, sdílená cache 20 s) a `GET /api/odjezdy?lat=&lon=` (jízdní řád zastávky, cache 60 s)
 - `lib/provoz.mts` – převod dat Transitous a odstranění duplicit
-- `scripts/okres.mjs` – stažení dat okresu z Overpass API (spouští workflow *Mapová data okresu*)
+- `scripts/okres.mjs` – zpracování dat okresu: workflow *Mapová data okresu* stáhne balík OSM celé ČR od Geofabriku, nástrojem osmium z něj vyřízne okres (relace 441861) a skript z výřezu vytvoří dlaždice, místa a zastávky
 - `test/` – testy: `npm test`
 
 ## Šetrnost k Transitous
