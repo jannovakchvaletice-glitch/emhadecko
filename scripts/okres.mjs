@@ -8,7 +8,7 @@ const OKRES = 'okres Kutná Hora';
 const OUT = new URL('../public/data/okres/', import.meta.url);
 const ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const UA = 'emhadecko-data/1.0 (https://github.com/jannovakchvaletice-glitch/emhadecko; Jan.novak.chvaletice@gmail.com)';
-const AREA = `[out:json][timeout:900][maxsize:1073741824];area["boundary"="administrative"]["admin_level"="7"]["name"="${OKRES}"]->.a;`;
+let AREA = ''; // nastaví se podle nalezené hranice okresu (area id = 3600000000 + id relace)
 
 async function overpass(q, label) {
   let last;
@@ -19,6 +19,8 @@ async function overpass(q, label) {
       const r = await fetch(url, { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
+      if (j.remark) console.log(`${label}: poznámka Overpass: ${j.remark}`);
+      if (/runtime error|timed out|out of memory/i.test(j.remark || '')) throw new Error(j.remark);
       console.log(`${label}: ${j.elements.length} prvků (${((Date.now() - t0) / 1000).toFixed(0)} s, ${url})`);
       return j.elements;
     } catch (e) { last = e; console.warn(`${label}: pokus ${attempt + 1} selhal (${e.message}), čekám…`); await new Promise(r => setTimeout(r, 30000 * (attempt + 1))); }
@@ -61,8 +63,13 @@ function toFeatures(els, out) {
 
 async function main() {
   // 1) hranice okresu
-  const rel = (await overpass(`[out:json][timeout:300];rel["boundary"="administrative"]["admin_level"="7"]["name"="${OKRES}"];out geom;`, 'hranice'))[0];
-  if (!rel) throw new Error('Hranice okresu nenalezena');
+  // hranici hledáme podle názvu; okresy mají v OSM admin_level 7, pro jistotu bereme i jinou úroveň
+  const kand = await overpass(`[out:json][timeout:300];rel["boundary"="administrative"]["name"~"^(okres )?Kutná Hora$"];out tags;`, 'hledání hranice');
+  for (const k of kand) console.log(`  relace ${k.id}: ${k.tags?.name} (admin_level ${k.tags?.admin_level})`);
+  const vybrana = kand.find(k => k.tags?.name === OKRES && k.tags?.admin_level === '7') || kand.find(k => k.tags?.name === OKRES) || kand.find(k => k.tags?.admin_level === '7');
+  if (!vybrana) throw new Error('Hranice okresu nenalezena');
+  const rel = (await overpass(`[out:json][timeout:300];rel(${vybrana.id});out geom;`, 'hranice'))[0];
+  AREA = `[out:json][timeout:900][maxsize:1073741824];area(${3600000000 + vybrana.id})->.a;`;
   const border = outerRings(rel);
   const bb = bboxOf(border.flat());
   const bbox = [bb[0] - 0.005, bb[1] - 0.008, bb[2] + 0.005, bb[3] + 0.008].map(v => +v.toFixed(4));
