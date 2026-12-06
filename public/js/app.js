@@ -56,16 +56,28 @@ function tapMapa(hit) {
   else if (hit.typ === 'm') { ui.otevri(`<h2>${esc(hit.m.ikona)} ${esc(hit.m.nazev)}</h2><p class="pozn">Tvoje místo – uložené jen v tomto zařízení.</p>`); }
 }
 
+function stavVozidla(q) {
+  if (!q || !q.usek) return '<p class="pozn">Spoj teď nejede – dojel, nebo ještě nevyjel.</p>';
+  const u = q.usek, d = q.dalsi;
+  return `<dl>${q.stoji ? `<dt>Stojí v zastávce</dt><dd>${esc(jmeno(u.do))}</dd>${d ? `<dt>Odjíždí</dt><dd>${hhmm(d.odj)} do zastávky ${esc(jmeno(d.do))}</dd>` : ''}`
+    : `<dt>Další zastávka</dt><dd>${esc(jmeno(u.do))} v ${hhmm(u.prij)}</dd><dt>Poslední zastávka</dt><dd>${esc(jmeno(u.z))}</dd>`}<dt>Zpoždění</dt><dd>${zpTxt(u.zp)}</dd></dl>`;
+}
 function infoVozidlo(v, q) {
   if (provoz.ukazka) { ui.otevri(`<h2>${odznak(v.linka, v.druh)} ${DRUH[v.druh]}</h2><p class="pozn">Ukázkové vozidlo – živá data se nenačetla.</p>`); return; }
-  const u = q && q.usek, d = q && q.dalsi;
   const nazev = v.nazev && v.nazev !== v.linka && !/^MHD/i.test(v.nazev) ? v.nazev : '';
-  ui.otevri(`<h2>${odznak(v.linka, v.druh)} ${DRUH[v.druh]} ${esc(nazev)}</h2>
-    ${u ? `<dl>${q.stoji ? `<dt>Stojí v zastávce</dt><dd>${esc(jmeno(u.do))}</dd>${d ? `<dt>Odjíždí</dt><dd>${hhmm(d.odj)}</dd>` : ''}`
-      : `<dt>Jede</dt><dd>${esc(jmeno(u.z))} → ${esc(jmeno(u.do))}</dd><dt>Příjezd</dt><dd>${hhmm(u.prij)}</dd>`}<dt>Zpoždění</dt><dd>${zpTxt(u.zp)}</dd></dl>` : ''}
+  ui.otevri(`<h2>${odznak(v.linka, v.druh)} ${DRUH[v.druh]} ${esc(nazev)}</h2><div id="voz-stav">${stavVozidla(q)}</div>
     <div id="trasa-spoje"><p class="pozn">Načítám celou trasu…</p></div>${pojem('zpozdeni')}`);
+  ui.oznac('vozidlo-' + v.id);
   trasaSpoje(v.id, $('trasa-spoje'));
 }
+// otevřený panel vozidla se obnovuje podle aktuální polohy (jinak by „další zastávka“ zastarala)
+setInterval(() => {
+  const v = mapa.vybrano && mapa.vybrano.v;
+  if (zalozka !== 'mapa' || !v || panel.hidden || ui.aktualni() !== 'vozidlo-' + v.id) return;
+  const q = mapa.polohy.find(x => x.v.id === v.id);
+  const el = $('voz-stav'); if (el) { const h = stavVozidla(q); if (el.innerHTML !== h) el.innerHTML = h; }
+  const tr = $('trasa-spoje'); if (tr && q && q.usek) tr.querySelectorAll('li').forEach(li => li.classList.toggle('ted', li.dataset.n === q.usek.do));
+}, 2000);
 
 // celá trasa spoje: zastávky s časy a čára na mapě
 async function trasaSpoje(trip, el, odZastavky) {
@@ -78,7 +90,7 @@ async function trasaSpoje(trip, el, odZastavky) {
     const now = Date.now();
     el.innerHTML = `<p class="smer">směr <b>${esc(jmeno(t.smer))}</b></p><ol class="zastavky-jizda">${t.zastavky.map(s => {
       const cas = s.odj || s.prij, minula = cas && cas < now - 60_000, zde = odZastavky && s.n === odZastavky;
-      return `<li class="${minula ? 'hotovo' : ''} ${zde ? 'ted' : ''}">${esc(jmeno(s.n))}<small>${cas ? hhmm(cas) : ''}${s.zp ? ` <span class="pozde">+${s.zp}</span>` : ''}</small></li>`;
+      return `<li data-n="${esc(s.n)}" class="${minula ? 'hotovo' : ''} ${zde ? 'ted' : ''}">${esc(jmeno(s.n))}<small>${cas ? hhmm(cas) : ''}${s.zp ? ` <span class="pozde">+${s.zp}</span>` : ''}</small></li>`;
     }).join('')}</ol>`;
   } catch (e) { if (el.isConnected) el.innerHTML = `<p class="pozn">${esc(e.message)}</p>`; }
 }

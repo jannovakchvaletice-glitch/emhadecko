@@ -235,7 +235,8 @@ export function vytvorMapu(cv, svet, provoz) {
   cv.addEventListener('dblclick', e => zoomAt(2, e.clientX, e.clientY));
   function tap(x, y) {
     let best = null, bd = 1e9;
-    for (const h of hitList) { const d = Math.hypot(h.sx - x, h.sy - y); if (d < h.r && d < bd) { bd = d; best = h; } }
+    // vozidla mají přednost před zastávkou a místem, u kterých zrovna stojí
+    for (const h of hitList) { const d = Math.hypot(h.sx - x, h.sy - y) - (h.typ === 'v' ? 12 : 0); if (d < h.r && d < bd) { bd = d; best = h; } }
     if (M.onTap) M.onTap(best, toWorld(x, y));
   }
 
