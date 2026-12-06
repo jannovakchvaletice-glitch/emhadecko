@@ -1,13 +1,13 @@
--rw-r--r-- 1 runner runner 954994263 Dec  6 14:33 cz.pbf
+-rw-r--r-- 1 runner runner 954994263 Dec  6 15:07 cz.pbf
 total 1035048
-drwxr-xr-x  2 runner runner      4096 Dec  6 14:34 .
-drwxrwxrwt 14 root   root        4096 Dec  6 14:14 ..
--rw-r--r--  1 runner runner 954994263 Dec  6 14:33 cz.pbf
--rw-r--r--  1 runner runner   8656699 Dec  6 14:34 filtr.pbf
--rw-r--r--  1 runner runner    179739 Dec  6 14:33 hranice.geojson
--rw-r--r--  1 runner runner    240633 Dec  6 14:33 hranice.pbf
--rw-r--r--  1 runner runner  85757839 Dec  6 14:34 okres.geojsonseq
--rw-r--r--  1 runner runner  10043258 Dec  6 14:34 okres.pbf
+drwxr-xr-x  2 runner runner      4096 Dec  6 15:08 .
+drwxrwxrwt 14 root   root        4096 Dec  6 14:50 ..
+-rw-r--r--  1 runner runner 954994263 Dec  6 15:07 cz.pbf
+-rw-r--r--  1 runner runner   8656699 Dec  6 15:08 filtr.pbf
+-rw-r--r--  1 runner runner    179739 Dec  6 15:07 hranice.geojson
+-rw-r--r--  1 runner runner    240633 Dec  6 15:07 hranice.pbf
+-rw-r--r--  1 runner runner  85757839 Dec  6 15:08 okres.geojsonseq
+-rw-r--r--  1 runner runner  10043258 Dec  6 15:07 okres.pbf
 bbox [ 49.6886, 14.8963, 50.0396, 15.5435 ]
 načteno 160182 prvků OSM, 82210 mapových prvků
-hotovo: 589 dlaždic (největší 142 kB), přehled 272 kB, celkem 11.1 MB, 579 míst, 307 obcí, 492 zastávek
+hotovo: 589 dlaždic (největší 142 kB), přehled 267 kB, celkem 11.1 MB, 579 míst, 307 obcí, 492 zastávek
