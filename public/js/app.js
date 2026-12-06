@@ -10,6 +10,9 @@ const cam = { x: 0, y: 0, s: 0.05 };           // střed (m) a měřítko (CSS p
 const S_MIN = 0.008, S_MAX = 3;
 const filtr = { vlak: true, bus: true, mhd: true, mista: true };
 let W = 0, H = 0, dpr = 1, pat, vybrano = null;
+// podklad mapy se kreslí do vlastního plátna jen při změně pohledu; každý snímek pak jen přidá vozidla a štítky
+const base = document.createElement('canvas'), bctx = base.getContext('2d');
+let baseKey = '', ver = 0;
 
 /* ---------- velikost a kamera ---------- */
 function resize() {
@@ -37,16 +40,23 @@ function zoomAt(f, sx, sy) {
 /* ---------- vykreslení ---------- */
 function frame() {
   const now = Date.now();
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = C.papir; ctx.fillRect(0, 0, W, H);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (svet.proj) {
-    ctx.setTransform(dpr * cam.s, 0, 0, dpr * cam.s, dpr * (W / 2 - cam.x * cam.s), dpr * (H / 2 - cam.y * cam.s));
-    svet.draw(ctx, cam.s, view(), pat);
+    const key = [cam.x, cam.y, cam.s, cv.width, cv.height, ver].join();
+    if (key !== baseKey) { podklad(); baseKey = key; }
+    ctx.drawImage(base, 0, 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = pat.papir; ctx.fillRect(0, 0, W, H);
     drawObce(); drawZastavky(); if (filtr.mista) drawPoi(); drawVozidla(now);
-  }
+  } else { ctx.fillStyle = C.papir; ctx.fillRect(0, 0, cv.width, cv.height); }
   requestAnimationFrame(frame);
+}
+
+function podklad() {
+  if (base.width !== cv.width || base.height !== cv.height) { base.width = cv.width; base.height = cv.height; }
+  bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.fillStyle = C.papir; bctx.fillRect(0, 0, base.width, base.height);
+  bctx.setTransform(dpr * cam.s, 0, 0, dpr * cam.s, dpr * (W / 2 - cam.x * cam.s), dpr * (H / 2 - cam.y * cam.s));
+  svet.draw(bctx, cam.s, view(), pat);
+  bctx.setTransform(dpr, 0, 0, dpr, 0, 0); bctx.fillStyle = pat.papir; bctx.fillRect(0, 0, W, H);
 }
 
 function label(text, x, y, { size = 14, font = 'Nunito', weight = 800, bg = '#fffbf0', fg = C.ink, border = C.hneda, pad = 5 } = {}) {
@@ -220,7 +230,8 @@ const zaMin = ms => { const m = Math.round((ms - Date.now()) / 60000); return m 
 
 /* ---------- start ---------- */
 async function start() {
-  resize(); pat = patterns(ctx);
+  resize(); pat = patterns(bctx);
+  svet.onChange = () => { ver++; };
   addEventListener('resize', () => { resize(); clamp(); });
   try { await svet.init(); } catch (e) { $('pocet').textContent = 'Mapová data se nenačetla.'; return; }
   if (svet.meta.ukazka) $('data').hidden = false;
