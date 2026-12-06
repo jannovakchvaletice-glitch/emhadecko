@@ -1,50 +1,75 @@
 // Testy převodu živého provozu: node --experimental-strip-types --test test/provoz.test.mts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalize, druhOf, trainNum, tripsUrl } from '../lib/provoz.mts';
+import { normalize, druhOf, linkaOf, trainNum, tripsUrl, polohaSpoje } from '../lib/provoz.mts';
 
-const now = Date.parse('2026-12-07T07:00:00Z');
+const now = Date.parse('2026-12-06T14:06:00Z');
+const T = (hm: string) => `2026-12-06T${hm}:00Z`;
 const iso = (min: number) => new Date(now + min * 60000).toISOString();
-const seg = (o: any) => ({ mode: 'BUS', departure: iso(-2), arrival: iso(3), scheduledDeparture: iso(-2), scheduledArrival: iso(3), realTime: false,
-  polyline: '_p~iF~ps|U_ulLnnqC', from: { name: 'Kutná Hora,Náměstí' }, to: { name: 'Čáslav,Nádraží' }, trips: [{ tripId: 'a', routeShortName: '381', headsign: 'Čáslav' }], ...o });
+// skutečné tvary úseků z Transitous v5/map/trips (vzorek z 6. 12. 2026, okolí Kutné Hory)
+const KH_SEDLEC = 'qe}oHqik|AEqBvDyFn@g@b@U~@i@p@m@n@_ALQJQTa@NYLUT_@FINUOTGHU^MTOXg@bAg@dAQ^S^MZM\\IXKZGXERG^CZE\\C^Af@A`@@d@@b@Db@Df@Fd@Jf@j@xClFzXvBzKPv@R~@T|@V~@Tt@h@bBNh@HV';
+const SEDLEC_MESTO = 'ej|oHeki|AtChJ|A`FNd@N^Tv@Xv@\\z@Zx@n@`Bt@jBpAbDd@lA^v@`@t@b@z@t@fAxAvBpApBPZPZN\\Pb@Nf@P\\R`@PZRZVZf@j@l@l@|IrJ';
+const seg = (id: string, name: string, mode: string, from: string, to: string, dep: string, arr: string, g = KH_SEDLEC, o: any = {}) => ({
+  trips: [{ tripId: id, displayName: name }], mode, from: { name: from }, to: { name: to },
+  departure: T(dep), arrival: T(arr), scheduledDeparture: T(dep), scheduledArrival: T(arr), realTime: true, polyline: g, ...o });
 
-test('druh vozidla', () => {
-  assert.equal(druhOf('REGIONAL_RAIL'), 'vlak');
-  assert.equal(druhOf('TRAM'), 'mhd');
-  assert.equal(druhOf('BUS', 'Kutná Hora,Náměstí', 'Kutná Hora,Sedlec'), 'mhd');
-  assert.equal(druhOf('BUS', 'Kutná Hora,Náměstí', 'Čáslav,Nádraží'), 'bus');
+test('druh a linka', () => {
+  assert.equal(druhOf('REGIONAL_RAIL', 'S28'), 'vlak');
+  assert.equal(druhOf('BUS', 'MHD 1'), 'mhd');
+  assert.equal(druhOf('BUS', '705'), 'bus');
+  assert.equal(druhOf('COACH', 'FlixBus 167'), 'bus');
+  assert.equal(linkaOf('S28 (Os 19217)'), 'S28');
+  assert.equal(linkaOf('MHD 1'), '1');
 });
 
 test('číslo vlaku', () => {
   assert.equal(trainNum({ displayName: 'R9 (R 980)' }), '980');
   assert.equal(trainNum({ displayName: 'IC 114 Cracovia' }), '114');
-  assert.equal(trainNum({ tripId: 'cz-PID_1_5012_x' }), '5012');
+  assert.equal(trainNum({ tripId: '20261206_15:05_cz-PID_1028_19217_251214', displayName: 'S28' }), '19217');
 });
 
-test('převod a filtr času', () => {
-  const v = normalize([seg({}), seg({ trips: [{ tripId: 'b', routeShortName: '9' }], departure: iso(-20), arrival: iso(-10) })], now);
+test('úseky téhož spoje tvoří jeden spoj; po skončení úseku vlak nezmizí', () => {
+  const v = normalize([
+    seg('r983', 'R9 (R 983)', 'REGIONAL_RAIL', 'Kutná Hora hlavní nádraží', 'Kutná Hora-Sedlec', '14:00', '14:07'),
+    seg('r983', 'R9 (R 983)', 'REGIONAL_RAIL', 'Kutná Hora-Sedlec', 'Kutná Hora město', '14:08', '14:18', SEDLEC_MESTO),
+  ], now);
   assert.equal(v.length, 1);
-  assert.equal(v[0].linka, '381');
-  assert.equal(v[0].druh, 'bus');
-  assert.equal(v[0].zpozdeni, 0);
+  assert.equal(v[0].useky.length, 2);
+  const s = v[0];
+  assert.equal(polohaSpoje(s, Date.parse(T('14:07')) + 30_000)?.stoji, true);  // stojí v zastávce mezi úseky
+  assert.equal(polohaSpoje(s, Date.parse(T('14:10')))?.stoji, false);         // jede druhým úsekem
+  assert.equal(polohaSpoje(s, Date.parse(T('13:59'))), null);                 // ještě nevyjel
+  assert.equal(polohaSpoje(s, Date.parse(T('14:20'))), null);                 // už dojel
+});
+
+test('stejný vlak z PID a z celostátních dat se pozná podle čísla', () => {
+  const v = normalize([
+    seg('20261206_15:05_cz-PID_1028_19217_251214', 'S28', 'REGIONAL_RAIL', 'Kutná Hora hl.n.', 'Kutná Hora-Sedlec', '14:05', '14:10'),
+    seg('20261206_15:05_cz-CZPTT_czptt:trip:14844', 'S28 (Os 19217)', 'REGIONAL_RAIL', 'Kutná Hora hlavní nádraží', 'Kutná Hora-Sedlec', '14:04', '14:09'),
+  ], now);
+  assert.equal(v.length, 1);
+  assert.equal(v[0].nazev, 'S28 (Os 19217)');
+  assert.equal(v[0].linka, 'S28');
+});
+
+test('stejný autobus ze dvou datových sad podle linky a polohy; jiný spoj téže linky zůstane', () => {
+  const a = seg('pid-705', '705', 'BUS', 'Kutná Hora,Sedlec', 'Kutná Hora,město', '14:05', '14:10', SEDLEC_MESTO, { realTime: false });
+  const b = seg('jdf-705', '705', 'BUS', 'Kutná Hora,,Sedlec', 'Kutná Hora,,město', '14:05', '14:10', SEDLEC_MESTO);
+  const c = seg('pid-705b', '705', 'BUS', 'Kutná Hora,hl.n.', 'Kutná Hora,Sedlec', '14:04', '14:09');
+  const v = normalize([a, b, c], now);
+  assert.deepEqual(v.map(x => x.id).sort(), ['jdf-705', 'pid-705b']);
+});
+
+test('dlouhé dálkové úseky, spoje mimo okres a dávno dojeté se vynechají', () => {
+  const v = normalize([
+    seg('rj', 'RJ 244', 'HIGHSPEED_RAIL', 'Brno hl.n.', 'Praha-Holešovice', '13:46', '16:26'),
+    seg('mimo', '9', 'BUS', 'Praha,A', 'Praha,B', '14:05', '14:08', '_p~iF~ps|U_ulLnnqC'),
+    seg('stary', '801', 'BUS', 'A', 'B', '13:40', '13:50'),
+    seg('mhd', 'MHD 1', 'BUS', 'Kutná Hora,A', 'Kutná Hora,B', '14:05', '14:08'),
+  ], now);
+  assert.deepEqual(v.map(x => x.id), ['mhd']);
+  assert.equal(v[0].druh, 'mhd');
   assert.equal(normalize({ chyba: 1 }, now).length, 0);
-});
-
-test('duplicity: stejný spoj ze dvou datových sad → jeden, přednost má reálný čas', () => {
-  const a = seg({ trips: [{ tripId: 'cz-PID_1', routeShortName: '381' }] });
-  const b = seg({ trips: [{ tripId: 'cz-CISJR_9', routeShortName: '381' }], realTime: true, departure: iso(1), scheduledDeparture: iso(-2) });
-  const v = normalize([a, b], now);
-  assert.equal(v.length, 1);
-  assert.equal(v[0].rt, true);
-  assert.equal(v[0].zpozdeni, 3);
-  // jiný spoj téže linky o 4 min později (bez zpoždění) zůstane
-  assert.equal(normalize([a, seg({ trips: [{ tripId: 'c', routeShortName: '381' }], departure: iso(2), scheduledDeparture: iso(2) })], now).length, 2);
-});
-
-test('vlaky podle čísla vlaku', () => {
-  const t1 = seg({ mode: 'REGIONAL_RAIL', trips: [{ tripId: 'x', displayName: 'Os 5012', routeShortName: 'S?' }] });
-  const t2 = seg({ mode: 'REGIONAL_RAIL', trips: [{ tripId: 'cz-PID_3_5012_1', routeShortName: 'S20' }] });
-  assert.equal(normalize([t1, t2], now).length, 1);
 });
 
 test('URL dotazu', () => {
@@ -55,14 +80,14 @@ test('URL dotazu', () => {
 import { normalizeBoard, pickStop, inBbox } from '../lib/provoz.mts';
 
 test('odjezdy: sloučení duplicit, zrušené a odjeté pryč, řazení podle času', () => {
-  const st = (o: any) => ({ mode: 'BUS', realTime: false, headsign: 'Čáslav,Nádraží', routeShortName: '381', tripId: 't', agencyName: 'PID',
+  const st = (o: any) => ({ mode: 'BUS', realTime: false, headsign: 'Čáslav,Nádraží', displayName: '381', tripId: 't', agencyName: 'PID',
     place: { name: 'Kutná Hora,Náměstí', departure: iso(5), scheduledDeparture: iso(5), track: '' }, ...o });
   const b = normalizeBoard({ stopTimes: [
     st({}),
     st({ realTime: true, tripId: 'u', place: { name: 'Kutná Hora,Náměstí', departure: iso(7), scheduledDeparture: iso(5), track: 'B' } }),
-    st({ routeShortName: '382', place: { name: 'x', departure: iso(3), scheduledDeparture: iso(3) } }),
-    st({ routeShortName: '383', cancelled: true }),
-    st({ routeShortName: '384', place: { name: 'x', departure: iso(-5), scheduledDeparture: iso(-5) } }),
+    st({ displayName: '382', place: { name: 'x', departure: iso(3), scheduledDeparture: iso(3) } }),
+    st({ displayName: '383', cancelled: true }),
+    st({ displayName: '384', place: { name: 'x', departure: iso(-5), scheduledDeparture: iso(-5) } }),
   ] }, now);
   assert.deepEqual(b.map(x => x.linka), ['382', '381']);
   assert.equal(b[1].rt, true);

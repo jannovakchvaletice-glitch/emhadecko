@@ -131,7 +131,7 @@ function drawVozidla(now) {
     const sel = vybrano && vybrano.v && vybrano.v.id === q.v.id;
     vozidloTvar(q.v.druh, q.sx, q.sy, q.a, sel);
     if (cam.s > 0.025 || sel) {
-      const zp = q.v.zpozdeni;
+      const zp = q.usek ? q.usek.zp : 0;
       label(q.v.linka, q.sx, q.sy - 18, { size: 11, pad: 4, bg: q.v.druh === 'vlak' ? C.vlak : q.v.druh === 'mhd' ? C.mhd : C.bus, fg: q.v.druh === 'bus' ? C.ink : '#fff', border: zp >= 3 ? '#c0392b' : C.hneda });
     }
     hitList.push({ typ: 'v', v: q.v, sx: q.sx, sy: q.sy, r: 22 });
@@ -184,13 +184,16 @@ const odznak = (l, d) => `<span class="linka ${d}">${esc(l)}</span>`;
 
 let infoKey = '';
 function infoVozidlo(v, q) {
-  const key = v.id + (q && q.stoji) + v.zpozdeni + provoz.stav; if (key === infoKey && !panel.hidden) return; infoKey = key;
-  otevri(`<h2>${odznak(v.linka, v.druh)} ${esc(DRUH[v.druh])} ${esc(v.nazev !== v.linka ? v.nazev : '')}</h2>
+  if (!q) { otevri(`<h2>${odznak(v.linka, v.druh)} ${esc(DRUH[v.druh])}</h2><p class="pozn">Spoj už dojel nebo zatím nevyjel.</p>`); infoKey = ''; return; }
+  const u = q.usek, d = q.dalsi;
+  const key = v.id + q.stoji + (u && u.prij) + (d && d.odj) + provoz.stav; if (key === infoKey && !panel.hidden) return; infoKey = key;
+  const nazev = v.nazev && v.nazev !== v.linka && !/^MHD/i.test(v.nazev) ? v.nazev : '';
+  otevri(`<h2>${odznak(v.linka, v.druh)} ${esc(DRUH[v.druh])} ${esc(nazev)}</h2>
     ${provoz.ukazka ? '<p class="pozn">Ukázkové vozidlo – živá data se nenačetla.</p>' : `
-    <p class="smer">směr <b>${esc(jmeno(v.smer))}</b></p>
-    <dl><dt>Teď jede</dt><dd>${esc(jmeno(v.z))} → ${esc(jmeno(v.do))}</dd>
-    <dt>Příjezd do další zastávky</dt><dd>${hhmm(v.prij)}</dd>
-    <dt>Zpoždění</dt><dd>${zpTxt(v.zpozdeni)}</dd></dl>`}
+    <dl>${q.stoji
+      ? `<dt>Teď stojí v zastávce</dt><dd>${esc(jmeno(u.do))}</dd>${d ? `<dt>Odjíždí</dt><dd>${hhmm(d.odj)} do zastávky ${esc(jmeno(d.do))}</dd>` : ''}`
+      : `<dt>Jede</dt><dd>${esc(jmeno(u.z))} → ${esc(jmeno(u.do))}</dd><dt>Příjezd do zastávky ${esc(jmeno(u.do))}</dt><dd>${hhmm(u.prij)}</dd>`}
+    <dt>Zpoždění</dt><dd>${zpTxt(u.zp)}</dd></dl>`}
     <p class="tip"><b>Víš, co je zpoždění?</b> Spoj jede později, než je napsáno v jízdním řádu.</p>`);
 }
 function infoMisto(p) {

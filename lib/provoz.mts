@@ -10,19 +10,14 @@ export const UA = 'emhadecko/1.0 (+https://emhadecko.netlify.app; Jan.novak.chva
 export const REFERER = 'https://emhadecko.netlify.app/';
 
 export type Druh = 'vlak' | 'bus' | 'mhd';
-export interface Vozidlo {
+export interface Usek { odj: number; prij: number; z: string; do: string; zp: number | null; g: string }
+export interface Spoj {
   id: string;        // tripId
-  linka: string;     // číslo nebo označení linky
-  nazev: string;     // celý název (např. „Os 5012“)
+  linka: string;     // označení linky pro štítek („S28“, „705“, „1“ u MHD)
+  nazev: string;     // celý název ze zdroje („S28 (Os 19217)“, „MHD 1“)
   druh: Druh;
-  smer: string;      // cílová stanice (headsign)
-  z: string;         // úsek z
-  do: string;        // úsek do
-  odj: number;       // skutečný odjezd z úseku (ms)
-  prij: number;      // skutečný příjezd (ms)
-  zpozdeni: number | null; // minuty, null = dopravce nehlásí
   rt: boolean;       // údaje v reálném čase
-  g: string;         // trasa úseku, encoded polyline, přesnost 5
+  useky: Usek[];     // úseky od zastávky k zastávce, seřazené podle času
 }
 
 export function tripsUrl(now: number, bbox: readonly number[] = BBOX): string {
@@ -32,54 +27,105 @@ export function tripsUrl(now: number, bbox: readonly number[] = BBOX): string {
 
 const RAIL = /RAIL|SUBURBAN|LONG_DISTANCE|HIGHSPEED|NIGHT_RAIL/;
 const CITY = /TRAM|TROLLEY|SUBWAY|METRO|FUNICULAR|CABLE/;
-export const town = (n?: string) => String(n || '').split(/,|-| u /)[0].trim().toLowerCase();
+// úseky delší než 45 min (dálkové spoje bez mezilehlých zastávek) by dávaly nesmyslné polohy
+const MAX_USEK = 45 * 60_000;
 
-// Zdrojová data městský a meziměstský autobus nerozlišují: autobus jedoucí mezi dvěma zastávkami
-// téže obce označíme jako MHD. Je to odhad, který je třeba ověřit na živých datech.
-export function druhOf(mode: string, from?: string, to?: string): Druh {
+// PID označuje městské linky „MHD 1“, „MHD 2“…; jiný spolehlivý údaj o MHD ve zdrojových datech není
+export function druhOf(mode: string, nazev = ''): Druh {
   if (RAIL.test(mode)) return 'vlak';
-  if (CITY.test(mode)) return 'mhd';
-  const a = town(from);
-  return a && a === town(to) ? 'mhd' : 'bus';
+  if (CITY.test(mode) || /^MHD\b/i.test(nazev)) return 'mhd';
+  return 'bus';
 }
-
+export function linkaOf(nazev: string): string {
+  const base = nazev.split(' (')[0].trim();
+  return base.replace(/^MHD\s+/i, '') || '?';
+}
 export const lineOf = (t: any) => (String(t?.routeShortName || '') || String(t?.displayName || '?').split(' (')[0]).trim() || '?';
 const isoD = (t?: string, s?: string) => (t && s ? Math.round((Date.parse(t) - Date.parse(s)) / 60000) : null);
-// číslo vlaku: „R9 (R 980)“ → 980, „IC 114 Cracovia“ → 114, tripId PID „cz-PID_…_1234_…“ → 1234
+// číslo vlaku: „R9 (R 980)“ → 980, „IC 114 Cracovia“ → 114, tripId PID „…cz-PID_1028_19217_…“ → 19217
 export function trainNum(t: any): string {
   const d = String(t?.displayName || ''), id = String(t?.tripId || '');
   const m = d.match(/\((?:[A-Za-z]{1,4}\s*)?(\d{2,6})\)/) || d.match(/^[A-Za-z]{1,4}\s(\d{2,6})\b/) || id.match(/cz-PID_\d+_(\d{2,6})_/);
   return m ? m[1] : '';
 }
 
-/** Převod odpovědi map/trips na seznam vozidel bez duplicit (stejný spoj přichází z více datových sad). */
-export function normalize(raw: unknown, now: number): Vozidlo[] {
-  if (!Array.isArray(raw)) return [];
-  const cand: (Vozidlo & { key: string; num: string })[] = [];
-  for (const x of raw as any[]) {
-    const t = x?.trips?.[0]; if (!t || typeof x.polyline !== 'string') continue;
-    const odj = Date.parse(x.departure), prij = Date.parse(x.arrival);
-    if (!(prij > now - 30_000) || !(odj < now + 300_000)) continue;
-    const linka = lineOf(t);
-    const v: Vozidlo = {
-      id: String(t.tripId || ''), linka, nazev: String(t.displayName || linka), druh: druhOf(String(x.mode || ''), x.from?.name, x.to?.name),
-      smer: String(t.headsign || x.to?.name || ''), z: String(x.from?.name || ''), do: String(x.to?.name || ''),
-      odj, prij, zpozdeni: isoD(x.departure, x.scheduledDeparture), rt: !!x.realTime, g: x.polyline,
-    };
-    cand.push({ ...v, key: linka.replace(/\s+/g, '').toLowerCase() + '|' + town(v.z) + '|' + town(v.do), num: v.druh === 'vlak' ? trainNum(t) : '' });
+/* ---------- geometrie na serveru (poloha spoje v čase) ---------- */
+function decode(s: string, pr = 5): [number, number][] {
+  const f = 10 ** pr, pts: [number, number][] = []; let i = 0, la = 0, lo = 0;
+  while (i < s.length) {
+    for (const k of [0, 1]) { let r = 0, sh = 0, b; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); const v = r & 1 ? ~(r >> 1) : r >> 1; if (k) lo += v; else la += v; }
+    pts.push([la / f, lo / f]);
   }
-  // přednost má záznam s údaji v reálném čase a s hlášeným zpožděním
-  cand.sort((a, b) => (+b.rt - +a.rt) || (Math.abs(b.zpozdeni || 0) - Math.abs(a.zpozdeni || 0)));
+  return pts;
+}
+const distM = (a: [number, number], b: [number, number]) => Math.hypot((a[0] - b[0]) * 111320, (a[1] - b[1]) * 111320 * Math.cos(a[0] * Math.PI / 180));
+function pointAlong(pts: [number, number][], f: number): [number, number] | null {
+  if (!pts.length) return null; if (pts.length === 1) return pts[0];
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + distM(pts[i - 1], pts[i]));
+  const d = Math.max(0, Math.min(1, f)) * cum[cum.length - 1];
+  let i = 1; while (i < pts.length - 1 && cum[i] < d) i++;
+  const t = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1), a = pts[i - 1], b = pts[i];
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
+/** Poloha spoje v čase t: jede po úseku, stojí v zastávce mezi úseky; null = ještě nevyjel nebo už dojel. */
+export function polohaSpoje(s: Spoj, t: number): { p: [number, number]; stoji: boolean } | null {
+  const u = s.useky; if (!u.length || t < u[0].odj || t > u[u.length - 1].prij + 60_000) return null;
+  for (let i = 0; i < u.length; i++) {
+    if (t >= u[i].odj && t <= u[i].prij) { const p = pointAlong(decode(u[i].g), (t - u[i].odj) / ((u[i].prij - u[i].odj) || 1)); return p && { p, stoji: false }; }
+    if (t > u[i].prij && (i === u.length - 1 || t < u[i + 1].odj)) { const g = decode(u[i].g); return g.length ? { p: g[g.length - 1], stoji: true } : null; }
+  }
+  return null;
+}
+const inBox = (p: [number, number], b: readonly number[] = BBOX) => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3];
+const normName = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/hlavni nadrazi|hl\.?\s*n\.?/g, 'hln').replace(/[^a-z0-9]/g, '');
+
+/**
+ * Převod odpovědi map/trips na spoje. Úseky téhož tripId se spojí do jednoho spoje;
+ * stejný spoj z více datových sad (PID × CZPTT × JDF) se pozná podle čísla vlaku,
+ * nebo podle linky a polohy, a zůstane jen jednou.
+ */
+export function normalize(raw: unknown, now: number): Spoj[] {
+  if (!Array.isArray(raw)) return [];
+  const byTrip = new Map<string, Spoj & { num: string; sodj: number }>();
+  for (const x of raw as any[]) {
+    const t = x?.trips?.[0]; if (!t?.tripId || typeof x.polyline !== 'string') continue;
+    const odj = Date.parse(x.departure), prij = Date.parse(x.arrival);
+    if (!(prij >= odj) || prij - odj > MAX_USEK) continue;
+    const nazev = String(t.displayName || t.routeShortName || '?');
+    let s = byTrip.get(t.tripId);
+    if (!s) byTrip.set(t.tripId, s = { id: t.tripId, linka: linkaOf(nazev), nazev, druh: druhOf(String(x.mode || ''), nazev), rt: false, useky: [], num: '', sodj: Infinity });
+    if (RAIL.test(String(x.mode))) s.num = s.num || trainNum(t);
+    s.rt ||= !!x.realTime;
+    s.sodj = Math.min(s.sodj, Date.parse(x.scheduledDeparture || x.departure));
+    s.useky.push({ odj, prij, z: String(x.from?.name || ''), do: String(x.to?.name || ''), zp: isoD(x.departure, x.scheduledDeparture), g: x.polyline });
+  }
+  const cand: { s: Spoj & { num: string; sodj: number }; pos: [number, number] | null; z0: string }[] = [];
+  for (const s of byTrip.values()) {
+    s.useky.sort((a, b) => a.odj - b.odj);
+    const last = s.useky[s.useky.length - 1];
+    if (last.prij < now - 60_000 || s.useky[0].odj > now + 300_000) continue;
+    // spoj musí v okresu (výřezu) aspoň chvíli být
+    if (!s.useky.some(u => decode(u.g).some(p => inBox(p)))) continue;
+    const q = polohaSpoje(s, now) ?? polohaSpoje(s, s.useky[0].odj);
+    cand.push({ s, pos: q ? q.p : null, z0: normName(s.useky[0].z) });
+  }
+  // pořadí: s údaji v reálném čase, s číslem vlaku v názvu, pak stabilně podle id (aby se při obnovení nestřídaly kopie)
+  cand.sort((a, b) => (+b.s.rt - +a.s.rt) || (+/\(/.test(b.s.nazev) - +/\(/.test(a.s.nazev)) || (a.s.id < b.s.id ? -1 : 1));
   const keep: typeof cand = [];
   for (const c of cand) {
-    const dup = keep.some(k => (k.num && c.num ? k.num === c.num && Math.abs(k.odj - c.odj) < 20 * 60_000
-      : k.key === c.key && Math.abs(k.odj - c.odj - ((k.zpozdeni || 0) - (c.zpozdeni || 0)) * 60_000) <= 120_000));
+    const dup = keep.some(k => {
+      if (k.s.druh !== c.s.druh) return false;
+      if (k.s.num && c.s.num) return k.s.num === c.s.num;
+      if (k.s.linka.toLowerCase() !== c.s.linka.toLowerCase()) return false;
+      if (k.pos && c.pos) return distM(k.pos, c.pos) < (c.s.druh === 'vlak' ? 1500 : 700) && Math.abs(k.s.sodj - c.s.sodj) < 30 * 60_000;
+      return k.z0.slice(0, 8) === c.z0.slice(0, 8) && Math.abs(k.s.sodj - c.s.sodj) <= 120_000;
+    });
     if (!dup) keep.push(c);
   }
-  return keep.map(({ key, num, ...v }) => v).sort((a, b) => a.odj - b.odj);
+  return keep.map(({ s: { num, sodj, ...s } }) => s).sort((a, b) => a.useky[0].odj - b.useky[0].odj);
 }
 
-export async function fetchVozidla(now = Date.now(), fetcher: typeof fetch = fetch): Promise<Vozidlo[]> {
+export async function fetchVozidla(now = Date.now(), fetcher: typeof fetch = fetch): Promise<Spoj[]> {
   const r = await fetcher(tripsUrl(now), { headers: { 'User-Agent': UA, Referer: REFERER, Accept: 'application/json' } });
   if (!r.ok) throw new Error('Transitous HTTP ' + r.status);
   return normalize(await r.json(), now);
@@ -127,7 +173,7 @@ export function normalizeBoard(raw: any, now: number): Odjezd[] {
     const cas = Date.parse(x.place.departure), plan = Date.parse(x.place.scheduledDeparture || x.place.departure);
     if (!(cas > now - 60_000)) continue;
     list.push({
-      cas, plan, zpozdeni: isoD(x.place.departure, x.place.scheduledDeparture), linka: lineOf(x), druh: druhOf(String(x.mode || ''), x.place?.name, x.headsign),
+      cas, plan, zpozdeni: isoD(x.place.departure, x.place.scheduledDeparture), linka: linkaOf(String(x.displayName || '') || lineOf(x)), druh: druhOf(String(x.mode || ''), String(x.displayName || x.routeShortName || '')),
       smer: String(x.headsign || ''), nastupiste: String(x.place.track || x.place.scheduledTrack || ''), zastavka: String(x.place.name || ''),
       dopravce: String(x.agencyName || ''), trip: String(x.tripId || ''), rt: !!x.realTime,
     });
