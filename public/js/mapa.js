@@ -124,7 +124,7 @@ export function vytvorMapu(cv, svet, provoz) {
     const s = cam.s;
     for (const z of svet.stops) {
       const vlak = z.d.includes('vlak');
-      if (!vlak && s < 0.22 && !z.hra) continue;
+      if (!vlak && s < 0.07 && !z.hra) continue;
       const [sx, sy] = toScreen(z.x, z.y); if (!inView(sx, sy)) continue;
       const sel = (M.vybrano && M.vybrano.z === z) || z.hra;
       if (vlak) {
@@ -132,10 +132,11 @@ export function vytvorMapu(cv, svet, provoz) {
         ctx.beginPath(); ctx.arc(sx, sy, sel ? 9 : 7, 0, 7); ctx.fill(); ctx.stroke();
         if (s > 0.03 || sel) label(jmeno(z.n), sx, sy - 20, { size: 13, bg: sel ? '#ffe9a8' : '#fffbf0' });
       } else {
-        ctx.fillStyle = sel ? '#ffe9a8' : '#fffbf0'; ctx.strokeStyle = C.modra; ctx.lineWidth = sel ? 3.5 : 2.5;
-        ctx.beginPath(); ctx.arc(sx, sy, sel ? 10 : 7, 0, 7); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = C.modra; ctx.font = `800 ${sel ? 11 : 9}px Nunito, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Z', sx, sy + 0.5);
-        if (s > 0.9 || sel) label(jmeno(z.n), sx, sy - 19, { size: 12, bg: sel ? '#ffe9a8' : '#fffbf0' });
+        const r = sel ? 10 : s < 0.2 ? 4 : 7;
+        ctx.fillStyle = sel ? '#ffe9a8' : '#fffbf0'; ctx.strokeStyle = C.modra; ctx.lineWidth = sel ? 3.5 : s < 0.2 ? 2 : 2.5;
+        ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.fill(); ctx.stroke();
+        if (r >= 7) { ctx.fillStyle = C.modra; ctx.font = `800 ${sel ? 11 : 9}px Nunito, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Z', sx, sy + 0.5); }
+        if (s > 0.6 || sel) label(jmeno(z.n), sx, sy - 19, { size: 12, bg: sel ? '#ffe9a8' : '#fffbf0' });
       }
       hitList.push({ typ: 'z', z, sx, sy, r: 18 });
     }

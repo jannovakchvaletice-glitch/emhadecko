@@ -21,7 +21,7 @@ export interface Spoj {
 }
 
 export function tripsUrl(now: number, bbox: readonly number[] = BBOX): string {
-  const s = new Date(now - 60_000).toISOString(), e = new Date(now + 300_000).toISOString();
+  const s = new Date(now - 60_000).toISOString(), e = new Date(now + 900_000).toISOString();
   return `${TRANSITOUS}v5/map/trips?zoom=${ZOOM}&min=${bbox[0]},${bbox[1]}&max=${bbox[2]},${bbox[3]}&startTime=${encodeURIComponent(s)}&endTime=${encodeURIComponent(e)}`;
 }
 
@@ -103,7 +103,7 @@ export function normalize(raw: unknown, now: number): Spoj[] {
   for (const s of byTrip.values()) {
     s.useky.sort((a, b) => a.odj - b.odj);
     const last = s.useky[s.useky.length - 1];
-    if (last.prij < now - 60_000 || s.useky[0].odj > now + 300_000) continue;
+    if (last.prij < now - 60_000 || s.useky[0].odj > now + 900_000) continue;
     // spoj musí v okresu (výřezu) aspoň chvíli být
     if (!s.useky.some(u => decode(u.g).some(p => inBox(p)))) continue;
     const q = polohaSpoje(s, now) ?? polohaSpoje(s, s.useky[0].odj);

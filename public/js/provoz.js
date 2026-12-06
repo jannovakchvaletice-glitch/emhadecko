@@ -31,11 +31,21 @@ export class Provoz {
       const r = await fetch('/api/vozidla', { headers: { Accept: 'application/json' } });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
-      const used = new Set();
-      this.list = (j.v || []).filter(s => s.useky && s.useky.length).map(s => {
+      const used = new Set(), now = Date.now();
+      const nove = (j.v || []).filter(s => s.useky && s.useky.length).map(s => {
         for (const u of s.useky) { u.r = this.trasa(u.g); used.add(u.g); }
         return s;
       });
+      // spoj, který v nové odpovědi chybí (výpadek zdroje, jiná kopie z jiné datové sady), ještě chvíli podržíme,
+      // pokud podle svých časů pořád jede – aby vozidla na mapě neblikala
+      const ids = new Set(nove.map(s => s.id));
+      for (const s of this.ukazka ? [] : this.list) {
+        if (ids.has(s.id) || (s.chybi || 0) >= 2 || !poloha(s, now)) continue;
+        const blizko = nove.some(n => n.linka === s.linka && n.druh === s.druh && (() => { const a = poloha(n, now), b = poloha(s, now); return a && b && Math.hypot(a.x - b.x, a.y - b.y) < 700; })());
+        if (blizko) continue;
+        s.chybi = (s.chybi || 0) + 1; nove.push(s); for (const u of s.useky) used.add(u.g);
+      }
+      this.list = nove;
       for (const k of this.cache.keys()) if (!used.has(k)) this.cache.delete(k);
       this.stav = j.stare ? 'starší data' : 'živě'; this.cas = j.t; this.ukazka = false;
     } catch {
