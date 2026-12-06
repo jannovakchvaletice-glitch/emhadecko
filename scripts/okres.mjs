@@ -6,24 +6,25 @@ import { classify, poiType, UNNAMED_OK, DEFAULT_NAME, buildTiles, mergeStops, bb
 
 const OKRES = 'okres Kutná Hora';
 const OUT = new URL('../public/data/okres/', import.meta.url);
-const ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const UA = 'emhadecko-data/1.0 (https://github.com/jannovakchvaletice-glitch/emhadecko; Jan.novak.chvaletice@gmail.com)';
 let AREA = ''; // nastaví se podle nalezené hranice okresu (area id = 3600000000 + id relace)
 
 async function overpass(q, label) {
   let last;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     const url = ENDPOINTS[attempt % ENDPOINTS.length];
     try {
       const t0 = Date.now();
       const r = await fetch(url, { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q) });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const j = await r.json();
+      const text = await r.text();
+      if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + text.slice(0, 160).replace(/\s+/g, ' '));
+      let j; try { j = JSON.parse(text); } catch { throw new Error('nečekaná odpověď: ' + text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200)); }
       if (j.remark) console.log(`${label}: poznámka Overpass: ${j.remark}`);
       if (/runtime error|timed out|out of memory/i.test(j.remark || '')) throw new Error(j.remark);
       console.log(`${label}: ${j.elements.length} prvků (${((Date.now() - t0) / 1000).toFixed(0)} s, ${url})`);
       return j.elements;
-    } catch (e) { last = e; console.warn(`${label}: pokus ${attempt + 1} selhal (${e.message}), čekám…`); await new Promise(r => setTimeout(r, 30000 * (attempt + 1))); }
+    } catch (e) { last = e; console.warn(`${label}: pokus ${attempt + 1} selhal (${e.message}), čekám…`); await new Promise(r => setTimeout(r, Math.min(180000, 30000 * (attempt + 1)))); }
   }
   throw last;
 }
