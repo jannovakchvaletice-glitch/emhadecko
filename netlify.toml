@@ -1,6 +1,9 @@
 # Statický web ve složce public/, serverové funkce v netlify/functions/
 [build]
   publish = "public"
+  # Šetření kreditů Netlify: sestavení se přeskočí, když se nezměnilo nic, co jde na web
+  # (změny jen ve skriptech, testech, dokumentaci nebo záznamu běhu datového workflow se nenasazují).
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- public/ netlify/ lib/ netlify.toml package.json package-lock.json"
 
 [functions]
   node_bundler = "esbuild"
