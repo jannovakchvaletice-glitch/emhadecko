@@ -1,0 +1,16 @@
+hledání hranice: 2 prvků (67 s, https://overpass-api.de/api/interpreter)
+  relace 441804: Kutná Hora (admin_level 8)
+  relace 441861: okres Kutná Hora (admin_level 5)
+hranice: pokus 1 selhal (HTTP 502), čekám…
+hranice: pokus 2 selhal (Unexpected token '<', "<?xml vers"... is not valid JSON), čekám…
+hranice: pokus 3 selhal (HTTP 502), čekám…
+hranice: pokus 4 selhal (Unexpected token '<', "<?xml vers"... is not valid JSON), čekám…
+SyntaxError: Unexpected token '<', "<?xml vers"... is not valid JSON
+    at JSON.parse (<anonymous>)
+    at parseJSONFromBytes (node:internal/deps/undici/undici:5959:19)
+    at successSteps (node:internal/deps/undici/undici:5940:27)
+    at fullyReadBody (node:internal/deps/undici/undici:4832:9)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async consumeBody (node:internal/deps/undici/undici:5949:7)
+    at async overpass (file:///home/runner/work/emhadecko/emhadecko/scripts/okres.mjs:21:17)
+    at async main (file:///home/runner/work/emhadecko/emhadecko/scripts/okres.mjs:71:16)
