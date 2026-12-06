@@ -77,6 +77,8 @@ export function polohaSpoje(s: Spoj, t: number): { p: [number, number]; stoji: b
   return null;
 }
 const inBox = (p: [number, number], b: readonly number[] = BBOX) => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3];
+// stejná zastávka v různých datových sadách („Čáslav,aut.st.“ × „Čáslav,autobusové stanoviště“): společný začátek skoro celého kratšího názvu
+const podobne = (a: string, b: string) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return i >= Math.min(a.length, b.length) - 3; };
 const normName = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/hlavni nadrazi|hl\.?\s*n\.?/g, 'hln').replace(/[^a-z0-9]/g, '');
 
 /**
@@ -99,7 +101,7 @@ export function normalize(raw: unknown, now: number): Spoj[] {
     s.sodj = Math.min(s.sodj, Date.parse(x.scheduledDeparture || x.departure));
     s.useky.push({ odj, prij, z: String(x.from?.name || ''), do: String(x.to?.name || ''), zp: isoD(x.departure, x.scheduledDeparture), g: x.polyline });
   }
-  const cand: { s: Spoj & { num: string; sodj: number }; pos: [number, number] | null; z0: string }[] = [];
+  const cand: { s: Spoj & { num: string; sodj: number }; pos: [number, number] | null; z0: string; kam: string }[] = [];
   for (const s of byTrip.values()) {
     s.useky.sort((a, b) => a.odj - b.odj);
     const last = s.useky[s.useky.length - 1];
@@ -107,7 +109,9 @@ export function normalize(raw: unknown, now: number): Spoj[] {
     // spoj musí v okresu (výřezu) aspoň chvíli být
     if (!s.useky.some(u => decode(u.g).some(p => inBox(p)))) continue;
     const q = polohaSpoje(s, now) ?? polohaSpoje(s, s.useky[0].odj);
-    cand.push({ s, pos: q ? q.p : null, z0: normName(s.useky[0].z) });
+    // kam vozidlo právě jede: cíl aktuálního úseku (rozliší spoje téže linky v opačných směrech)
+    const ted = s.useky.find(u => now >= u.odj && now <= u.prij) || s.useky.find(u => u.odj > now) || last;
+    cand.push({ s, pos: q ? q.p : null, z0: normName(s.useky[0].z), kam: normName(ted.do) });
   }
   // pořadí: s údaji v reálném čase, s číslem vlaku v názvu, pak stabilně podle id (aby se při obnovení nestřídaly kopie)
   cand.sort((a, b) => (+b.s.rt - +a.s.rt) || (+/\(/.test(b.s.nazev) - +/\(/.test(a.s.nazev)) || (a.s.id < b.s.id ? -1 : 1));
@@ -117,8 +121,8 @@ export function normalize(raw: unknown, now: number): Spoj[] {
       if (k.s.druh !== c.s.druh) return false;
       if (k.s.num && c.s.num) return k.s.num === c.s.num;
       if (k.s.linka.toLowerCase() !== c.s.linka.toLowerCase()) return false;
-      if (k.pos && c.pos) return distM(k.pos, c.pos) < (c.s.druh === 'vlak' ? 1500 : 700) && Math.abs(k.s.sodj - c.s.sodj) < 30 * 60_000;
-      return k.z0.slice(0, 8) === c.z0.slice(0, 8) && Math.abs(k.s.sodj - c.s.sodj) <= 120_000;
+      if (k.pos && c.pos) return distM(k.pos, c.pos) < (c.s.druh === 'vlak' ? 1500 : 700) && Math.abs(k.s.sodj - c.s.sodj) < 30 * 60_000 && podobne(k.kam, c.kam);
+      return podobne(k.z0, c.z0) && Math.abs(k.s.sodj - c.s.sodj) <= 120_000;
     });
     if (!dup) keep.push(c);
   }

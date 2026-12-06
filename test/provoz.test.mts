@@ -54,10 +54,16 @@ test('stejný vlak z PID a z celostátních dat se pozná podle čísla', () => 
 
 test('stejný autobus ze dvou datových sad podle linky a polohy; jiný spoj téže linky zůstane', () => {
   const a = seg('pid-705', '705', 'BUS', 'Kutná Hora,Sedlec', 'Kutná Hora,město', '14:05', '14:10', SEDLEC_MESTO, { realTime: false });
-  const b = seg('jdf-705', '705', 'BUS', 'Kutná Hora,,Sedlec', 'Kutná Hora,,město', '14:05', '14:10', SEDLEC_MESTO);
+  const b = seg('jdf-705', '705', 'BUS', 'Kutná Hora,,Sedlec', 'Kutná Hora,,měst.', '14:05', '14:10', SEDLEC_MESTO);
   const c = seg('pid-705b', '705', 'BUS', 'Kutná Hora,hl.n.', 'Kutná Hora,Sedlec', '14:04', '14:09');
   const v = normalize([a, b, c], now);
   assert.deepEqual(v.map(x => x.id).sort(), ['jdf-705', 'pid-705b']);
+});
+
+test('dva autobusy téže linky proti sobě nejsou duplicita', () => {
+  const tam = seg('a-tam', '801', 'BUS', 'Kutná Hora,Sedlec', 'Kutná Hora,město', '14:05', '14:10', SEDLEC_MESTO);
+  const zpet = seg('b-zpet', '801', 'BUS', 'Kutná Hora,město', 'Kutná Hora,Sedlec', '14:04', '14:09', SEDLEC_MESTO);
+  assert.equal(normalize([tam, zpet], now).length, 2);
 });
 
 test('dlouhé dálkové úseky, spoje mimo okres a dávno dojeté se vynechají', () => {
