@@ -1,0 +1,27 @@
+// Service worker: aplikace a mapová data fungují i se slabým signálem; živá data (/api) vždy ze sítě.
+const VERZE = 'emhadecko-v2';
+const SHELL = ['/', '/css/app.css', '/js/app.js', '/js/mapa.js', '/js/svet.js', '/js/provoz.js', '/js/geo.js', '/js/styl.js', '/js/hra.js', '/js/venku.js',
+  '/js/api.js', '/js/ulozeni.js', '/js/pojmy.js', '/js/ukoly.js', '/js/cesta.js', '/manifest.json', '/icon-192.png',
+  '/fonts/patrick-hand-latin-400-normal.woff2', '/fonts/patrick-hand-latin-ext-400-normal.woff2',
+  '/fonts/nunito-latin-400-normal.woff2', '/fonts/nunito-latin-ext-400-normal.woff2', '/fonts/nunito-latin-800-normal.woff2', '/fonts/nunito-latin-ext-800-normal.woff2'];
+
+self.addEventListener('install', e => { e.waitUntil(caches.open(VERZE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== VERZE && x !== 'emhadecko-data').map(x => caches.delete(x)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
+  // mapová data: z mezipaměti, na pozadí obnovit (data se mění jednou měsíčně)
+  if (u.pathname.startsWith('/data/')) {
+    e.respondWith(caches.open('emhadecko-data').then(async c => {
+      const hit = await c.match(e.request);
+      const net = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);
+      return hit || net;
+    }));
+    return;
+  }
+  // aplikace: nejdřív síť (aby se nová verze projevila hned), bez sítě z mezipaměti
+  e.respondWith(fetch(e.request).then(r => { if (r.ok) caches.open(VERZE).then(c => c.put(e.request, r.clone())); return r; })
+    .catch(() => caches.match(e.request).then(r => r || caches.match('/'))));
+});

@@ -1,0 +1,245 @@
+// Mapa: kamera, vykreslení (podklad, obce, zastávky, místa, vozidla, trasy hry) a ovládání dotykem.
+import { C, patterns, POI, iconPath } from './styl.js';
+
+const S_MIN = 0.008, S_MAX = 3;
+
+export function vytvorMapu(cv, svet, provoz) {
+  const ctx = cv.getContext('2d');
+  const base = document.createElement('canvas'), bctx = base.getContext('2d');
+  const cam = { x: 0, y: 0, s: 0.05 };
+  const filtr = { vlak: true, bus: true, mhd: true, mista: true };
+  let W = 0, H = 0, dpr = 1, pat = patterns(bctx), baseKey = '', ver = 0, anim = null;
+  const hitList = [];
+  const M = {
+    cam, filtr, svet, provoz,
+    vybrano: null,          // {v}|{z}|{p} – zvýraznění na mapě
+    trasy: [],              // [{pts:[[x,y]…], barva, sirka, carky}] – trasy hry ve světových souřadnicích
+    body: [],               // [{x, y, typ:'start'|'cil'|'ja'|'mez'|'moje', text, barva}]
+    mojeMista: [],          // vlastní místa hráče [{x,y,nazev,ikona}]
+    onTap: null,            // (hit, [wx, wy]) => true když klepnutí obsloužil
+    onFrame: null,          // (now) => void – volá se každý snímek (např. hra venku)
+    stav: '',
+  };
+  svet.onChange = () => { ver++; };
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  }
+  const view = () => ({ x0: cam.x - W / 2 / cam.s, x1: cam.x + W / 2 / cam.s, y0: cam.y - H / 2 / cam.s, y1: cam.y + H / 2 / cam.s });
+  const toScreen = (x, y) => [(x - cam.x) * cam.s + W / 2, (y - cam.y) * cam.s + H / 2];
+  const toWorld = (sx, sy) => [(sx - W / 2) / cam.s + cam.x, (sy - H / 2) / cam.s + cam.y];
+  M.toScreen = toScreen; M.toWorld = toWorld;
+  function clamp() {
+    const b = svet.bounds; if (!b) return;
+    cam.s = Math.max(S_MIN, Math.min(S_MAX, cam.s));
+    cam.x = Math.max(b.x0, Math.min(b.x1, cam.x)); cam.y = Math.max(b.y0, Math.min(b.y1, cam.y));
+  }
+  M.fit = () => {
+    const b = svet.bounds; anim = null; cam.x = (b.x0 + b.x1) / 2; cam.y = (b.y0 + b.y1) / 2;
+    cam.s = Math.min(W / (b.x1 - b.x0), H / (b.y1 - b.y0)) * 0.95; clamp();
+  };
+  // plynulý přesun na bod / výřez; dole může být panel, proto lze posunout střed nahoru
+  M.prelet = (x, y, s, dolu = 0) => {
+    const tgt = { x, y: y + (dolu / 2) / (s || cam.s), s: s || cam.s };
+    anim = { from: { ...cam }, to: tgt, t0: performance.now(), d: 600 };
+  };
+  M.ukazBody = (pts, dolu = 0) => {
+    if (!pts.length) return;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const pad = 80, avH = Math.max(160, H - dolu - 120);
+    const s = Math.min(1.2, (W - pad * 2) / Math.max(200, x1 - x0), (avH - pad) / Math.max(200, y1 - y0));
+    M.prelet((x0 + x1) / 2, (y0 + y1) / 2, s, dolu);
+  };
+  function zoomAt(f, sx, sy) {
+    anim = null;
+    const [wx, wy] = toWorld(sx, sy);
+    cam.s = Math.max(S_MIN, Math.min(S_MAX, cam.s * f));
+    cam.x = wx - (sx - W / 2) / cam.s; cam.y = wy - (sy - H / 2) / cam.s; clamp();
+  }
+  M.zoom = f => zoomAt(f, W / 2, H / 2);
+
+  /* ---------- vykreslení ---------- */
+  function podklad() {
+    if (base.width !== cv.width || base.height !== cv.height) { base.width = cv.width; base.height = cv.height; }
+    bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.fillStyle = C.papir; bctx.fillRect(0, 0, base.width, base.height);
+    bctx.setTransform(dpr * cam.s, 0, 0, dpr * cam.s, dpr * (W / 2 - cam.x * cam.s), dpr * (H / 2 - cam.y * cam.s));
+    svet.draw(bctx, cam.s, view(), pat);
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0); bctx.fillStyle = pat.papir; bctx.fillRect(0, 0, W, H);
+  }
+  function frame() {
+    const now = Date.now();
+    if (anim) {
+      const k = Math.min(1, (performance.now() - anim.t0) / anim.d), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      const ls = Math.log(anim.from.s) + (Math.log(anim.to.s) - Math.log(anim.from.s)) * e;
+      cam.s = Math.exp(ls); cam.x = anim.from.x + (anim.to.x - anim.from.x) * e; cam.y = anim.from.y + (anim.to.y - anim.from.y) * e; clamp();
+      if (k >= 1) anim = null;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (svet.proj) {
+      const key = [cam.x, cam.y, cam.s, cv.width, cv.height, ver].join();
+      if (key !== baseKey) { podklad(); baseKey = key; }
+      ctx.drawImage(base, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      hitList.length = 0;
+      drawTrasy(); drawObce(); drawZastavky(); if (filtr.mista) drawPoi(); drawMoje(); drawVozidla(now); drawBody();
+      if (M.onFrame) M.onFrame(now);
+    } else { ctx.fillStyle = C.papir; ctx.fillRect(0, 0, cv.width, cv.height); }
+    requestAnimationFrame(frame);
+  }
+
+  function label(text, x, y, { size = 14, font = 'Nunito', weight = 800, bg = '#fffbf0', fg = C.ink, border = C.hneda, pad = 5 } = {}) {
+    ctx.font = `${weight} ${size}px ${font}, system-ui, sans-serif`;
+    const w = ctx.measureText(text).width + pad * 2, h = size + pad * 1.4;
+    ctx.fillStyle = bg; ctx.strokeStyle = border; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + 1);
+    return w;
+  }
+  const inView = (sx, sy, m = 40) => sx > -m && sy > -m && sx < W + m && sy < H + m;
+  const jmeno = n => String(n || '').replace(/,,/g, ', ');
+
+  function drawTrasy() {
+    for (const t of M.trasy) {
+      if (!t.pts || t.pts.length < 2) continue;
+      ctx.beginPath(); t.pts.forEach(([x, y], i) => { const [sx, sy] = toScreen(x, y); if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); });
+      ctx.lineJoin = ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(255,251,240,.95)'; ctx.lineWidth = (t.sirka || 6) + 5; ctx.setLineDash([]); ctx.stroke();
+      ctx.strokeStyle = t.barva || C.acc; ctx.lineWidth = t.sirka || 6; ctx.setLineDash(t.carky ? [2, 10] : []); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  function drawObce() {
+    const s = cam.s;
+    for (const o of svet.obce) {
+      const min = o.k === 'town' ? 0 : o.k === 'village' ? 0.02 : 0.12;
+      if (s < min) continue;
+      const [sx, sy] = toScreen(o.x, o.y); if (!inView(sx, sy)) continue;
+      ctx.font = `400 ${o.k === 'town' ? 26 : o.k === 'village' ? 19 : 16}px "Patrick Hand", system-ui`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(251,243,223,.9)'; ctx.fillStyle = C.hneda;
+      ctx.strokeText(o.n, sx, sy); ctx.fillText(o.n, sx, sy);
+    }
+  }
+  function drawZastavky() {
+    const s = cam.s;
+    for (const z of svet.stops) {
+      const vlak = z.d.includes('vlak');
+      if (!vlak && s < 0.22 && !z.hra) continue;
+      const [sx, sy] = toScreen(z.x, z.y); if (!inView(sx, sy)) continue;
+      const sel = (M.vybrano && M.vybrano.z === z) || z.hra;
+      if (vlak) {
+        ctx.fillStyle = C.vlak; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(sx, sy, sel ? 9 : 7, 0, 7); ctx.fill(); ctx.stroke();
+        if (s > 0.03 || sel) label(jmeno(z.n), sx, sy - 20, { size: 13, bg: sel ? '#ffe9a8' : '#fffbf0' });
+      } else {
+        ctx.fillStyle = sel ? '#ffe9a8' : '#fffbf0'; ctx.strokeStyle = C.modra; ctx.lineWidth = sel ? 3.5 : 2.5;
+        ctx.beginPath(); ctx.arc(sx, sy, sel ? 10 : 7, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = C.modra; ctx.font = `800 ${sel ? 11 : 9}px Nunito, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Z', sx, sy + 0.5);
+        if (s > 0.9 || sel) label(jmeno(z.n), sx, sy - 19, { size: 12, bg: sel ? '#ffe9a8' : '#fffbf0' });
+      }
+      hitList.push({ typ: 'z', z, sx, sy, r: 18 });
+    }
+  }
+  function ikona(t, sx, sy, r = 11) {
+    const def = POI[t]; if (!def) return;
+    ctx.fillStyle = def[1]; ctx.strokeStyle = '#fffbf0'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.fill(); ctx.stroke();
+    const k = (r * 1.27) / 24;
+    ctx.save(); ctx.translate(sx - 12 * k, sy - 12 * k); ctx.scale(k, k); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.6; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke(iconPath(t)); ctx.restore();
+  }
+  M.ikona = ikona;
+  function textVedle(t, sx, sy) {
+    ctx.font = '800 12px Nunito, system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,251,240,.95)'; ctx.fillStyle = C.ink;
+    ctx.strokeText(t, sx + 15, sy); ctx.fillText(t, sx + 15, sy);
+  }
+  function drawPoi() {
+    const s = cam.s; if (s < 0.3) return;
+    for (const p of svet.poi) {
+      const [sx, sy] = toScreen(p.x, p.y); if (!inView(sx, sy)) continue;
+      ikona(p.t, sx, sy);
+      if (s > 0.8) textVedle(p.n, sx, sy);
+      hitList.push({ typ: 'p', p, sx, sy, r: 14 });
+    }
+  }
+  function drawMoje() {
+    for (const m of M.mojeMista) {
+      const [sx, sy] = toScreen(m.x, m.y); if (!inView(sx, sy)) continue;
+      ctx.fillStyle = '#ffe14d'; ctx.strokeStyle = C.hneda; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sx, sy, 13, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.font = '16px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = C.ink; ctx.fillText(m.ikona || '★', sx, sy + 1);
+      if (cam.s > 0.15) textVedle(m.nazev, sx + 2, sy);
+      hitList.push({ typ: 'm', m, sx, sy, r: 16 });
+    }
+  }
+  function drawBody() {
+    for (const b of M.body) {
+      const [sx, sy] = toScreen(b.x, b.y); if (!inView(sx, sy, 200)) continue;
+      if (b.typ === 'ja') {
+        ctx.fillStyle = 'rgba(62,124,177,.2)'; ctx.beginPath(); ctx.arc(sx, sy, Math.max(14, (b.presnost || 0) * cam.s), 0, 7); ctx.fill();
+        ctx.fillStyle = C.modra; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(sx, sy, 9, 0, 7); ctx.fill(); ctx.stroke();
+        continue;
+      }
+      const col = b.barva || (b.typ === 'start' ? '#2f8a4a' : b.typ === 'cil' ? C.acc : C.modra);
+      ctx.fillStyle = col; ctx.strokeStyle = '#fffbf0'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.arc(sx, sy - 22, 12, Math.PI * 0.75, Math.PI * 2.25); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = '800 12px Nunito'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.znak || (b.typ === 'start' ? 'A' : b.typ === 'cil' ? 'B' : '•'), sx, sy - 22);
+      if (b.text) label(b.text, sx, sy - 46, { size: 13, bg: '#fffbf0' });
+    }
+  }
+  function vozidloTvar(k, x, y, a, sel) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    ctx.strokeStyle = sel ? '#ffe14d' : C.hneda; ctx.lineWidth = sel ? 3.5 : 2;
+    if (k === 'vlak') {
+      for (let i = 0; i < 3; i++) { ctx.fillStyle = i === 2 ? C.acc : C.vlak; ctx.beginPath(); ctx.roundRect(-27 + i * 18, -6, 16, 12, i === 2 ? [3, 6, 6, 3] : 3); ctx.fill(); ctx.stroke(); }
+    } else {
+      ctx.fillStyle = k === 'mhd' ? C.mhd : C.bus; ctx.beginPath(); ctx.roundRect(-12, -6.5, 24, 13, [3, 6, 6, 3]); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(5, -4, 4, 8);
+    }
+    ctx.restore();
+  }
+  M.polohy = [];
+  function drawVozidla(now) {
+    const list = provoz.polohy(now); M.polohy = list;
+    let n = 0;
+    for (const q of list) {
+      if (!filtr[q.v.druh] && !(M.vybrano && M.vybrano.v && M.vybrano.v.id === q.v.id)) continue;
+      const [sx, sy] = toScreen(q.x, q.y); if (!inView(sx, sy)) continue; n++;
+      const sel = (M.vybrano && M.vybrano.v && M.vybrano.v.id === q.v.id) || (M.sledovany && M.sledovany(q.v));
+      vozidloTvar(q.v.druh, sx, sy, q.a, sel);
+      if (cam.s > 0.025 || sel) {
+        const zp = q.usek ? q.usek.zp : 0;
+        label(q.v.linka, sx, sy - 18, { size: 11, pad: 4, bg: q.v.druh === 'vlak' ? C.vlak : q.v.druh === 'mhd' ? C.mhd : C.bus, fg: q.v.druh === 'bus' ? C.ink : '#fff', border: zp >= 3 ? '#c0392b' : C.hneda });
+      }
+      hitList.push({ typ: 'v', v: q.v, q, sx, sy, r: 22 });
+    }
+    M.stav = provoz.ukazka ? 'UKÁZKA – živá data se nenačetla' : `${provoz.stav} · ${n} vozidel v záběru`;
+  }
+
+  /* ---------- ovládání ---------- */
+  const ptr = new Map(); let pinch = null, moved = 0, last = null;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; last = [e.clientX, e.clientY]; anim = null; if (ptr.size === 2) pinch = pinchState(); });
+  cv.addEventListener('pointermove', e => {
+    if (!ptr.has(e.pointerId)) return;
+    const prev = ptr.get(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptr.size === 1) { const dx = e.clientX - prev[0], dy = e.clientY - prev[1]; moved += Math.abs(dx) + Math.abs(dy); cam.x -= dx / cam.s; cam.y -= dy / cam.s; clamp(); }
+    else if (ptr.size === 2 && pinch) { const n = pinchState(); zoomAt(n.d / pinch.d, n.cx, n.cy); cam.x -= (n.cx - pinch.cx) / cam.s; cam.y -= (n.cy - pinch.cy) / cam.s; clamp(); pinch = n; moved += 10; }
+  });
+  const up = e => {
+    if (!ptr.has(e.pointerId)) return; ptr.delete(e.pointerId); if (ptr.size < 2) pinch = null;
+    if (ptr.size === 0 && moved < 8 && last) tap(last[0], last[1]);
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  function pinchState() { const [a, b] = [...ptr.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 }; }
+  cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+  cv.addEventListener('dblclick', e => zoomAt(2, e.clientX, e.clientY));
+  function tap(x, y) {
+    let best = null, bd = 1e9;
+    for (const h of hitList) { const d = Math.hypot(h.sx - x, h.sy - y); if (d < h.r && d < bd) { bd = d; best = h; } }
+    if (M.onTap) M.onTap(best, toWorld(x, y));
+  }
+
+  addEventListener('resize', () => { resize(); clamp(); });
+  resize();
+  M.start = () => { M.fit(); requestAnimationFrame(frame); };
+  return M;
+}

@@ -1,243 +1,188 @@
-// emhadecko – mapa okresu se živým provozem a jízdním řádem zastávek (etapa 1).
+// emhadecko – vstup aplikace: mapa s jízdním řádem, hra, hra venku a „Já“.
 import { Svet } from './svet.js';
 import { Provoz } from './provoz.js';
-import { C, patterns, POI, iconPath } from './styl.js';
+import { vytvorMapu } from './mapa.js';
+import { vytvorHru, ODZNAKY } from './hra.js';
+import { vytvorVenku } from './venku.js';
+import * as api from './api.js';
+import * as U from './ulozeni.js';
+import { POI, C } from './styl.js';
+import { POJMY, pojem } from './pojmy.js';
+import { decode } from './geo.js';
+import { esc, jmeno, hhmm } from './cesta.js';
 
 const $ = id => document.getElementById(id);
-const cv = $('mapa'), ctx = cv.getContext('2d');
 const svet = new Svet(), provoz = new Provoz(svet);
-const cam = { x: 0, y: 0, s: 0.05 };           // střed (m) a měřítko (CSS px na metr)
-const S_MIN = 0.008, S_MAX = 3;
-const filtr = { vlak: true, bus: true, mhd: true, mista: true };
-let W = 0, H = 0, dpr = 1, pat, vybrano = null;
-// podklad mapy se kreslí do vlastního plátna jen při změně pohledu; každý snímek pak jen přidá vozidla a štítky
-const base = document.createElement('canvas'), bctx = base.getContext('2d');
-let baseKey = '', ver = 0;
+const mapa = vytvorMapu($('mapa'), svet, provoz);
 
-/* ---------- velikost a kamera ---------- */
-function resize() {
-  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-  W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-}
-const view = () => ({ x0: cam.x - W / 2 / cam.s, x1: cam.x + W / 2 / cam.s, y0: cam.y - H / 2 / cam.s, y1: cam.y + H / 2 / cam.s });
-const toScreen = (x, y) => [(x - cam.x) * cam.s + W / 2, (y - cam.y) * cam.s + H / 2];
-const toWorld = (sx, sy) => [(sx - W / 2) / cam.s + cam.x, (sy - H / 2) / cam.s + cam.y];
-function clamp() {
-  const b = svet.bounds; if (!b) return;
-  cam.s = Math.max(S_MIN, Math.min(S_MAX, cam.s));
-  cam.x = Math.max(b.x0, Math.min(b.x1, cam.x)); cam.y = Math.max(b.y0, Math.min(b.y1, cam.y));
-}
-function fit() {
-  const b = svet.bounds; cam.x = (b.x0 + b.x1) / 2; cam.y = (b.y0 + b.y1) / 2;
-  cam.s = Math.min(W / (b.x1 - b.x0), H / (b.y1 - b.y0)) * 0.95; clamp();
-}
-function zoomAt(f, sx, sy) {
-  const [wx, wy] = toWorld(sx, sy);
-  cam.s = Math.max(S_MIN, Math.min(S_MAX, cam.s * f));
-  cam.x = wx - (sx - W / 2) / cam.s; cam.y = wy - (sy - H / 2) / cam.s; clamp();
-}
-
-/* ---------- vykreslení ---------- */
-function frame() {
-  const now = Date.now();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (svet.proj) {
-    const key = [cam.x, cam.y, cam.s, cv.width, cv.height, ver].join();
-    if (key !== baseKey) { podklad(); baseKey = key; }
-    ctx.drawImage(base, 0, 0);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawObce(); drawZastavky(); if (filtr.mista) drawPoi(); drawVozidla(now);
-  } else { ctx.fillStyle = C.papir; ctx.fillRect(0, 0, cv.width, cv.height); }
-  requestAnimationFrame(frame);
-}
-
-function podklad() {
-  if (base.width !== cv.width || base.height !== cv.height) { base.width = cv.width; base.height = cv.height; }
-  bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.fillStyle = C.papir; bctx.fillRect(0, 0, base.width, base.height);
-  bctx.setTransform(dpr * cam.s, 0, 0, dpr * cam.s, dpr * (W / 2 - cam.x * cam.s), dpr * (H / 2 - cam.y * cam.s));
-  svet.draw(bctx, cam.s, view(), pat);
-  bctx.setTransform(dpr, 0, 0, dpr, 0, 0); bctx.fillStyle = pat.papir; bctx.fillRect(0, 0, W, H);
-}
-
-function label(text, x, y, { size = 14, font = 'Nunito', weight = 800, bg = '#fffbf0', fg = C.ink, border = C.hneda, pad = 5 } = {}) {
-  ctx.font = `${weight} ${size}px ${font}, system-ui, sans-serif`;
-  const w = ctx.measureText(text).width + pad * 2, h = size + pad * 1.4;
-  ctx.fillStyle = bg; ctx.strokeStyle = border; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + 1);
-  return w;
-}
-function inView(sx, sy, m = 40) { return sx > -m && sy > -m && sx < W + m && sy < H + m; }
-
-function drawObce() {
-  const s = cam.s;
-  for (const o of svet.obce) {
-    const min = o.k === 'town' ? 0 : o.k === 'village' ? 0.02 : 0.12;
-    if (s < min) continue;
-    const [sx, sy] = toScreen(o.x, o.y); if (!inView(sx, sy)) continue;
-    ctx.font = `400 ${o.k === 'town' ? 26 : o.k === 'village' ? 19 : 16}px "Patrick Hand", system-ui`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(251,243,223,.9)'; ctx.fillStyle = C.hneda;
-    ctx.strokeText(o.n, sx, sy); ctx.fillText(o.n, sx, sy);
-  }
-}
-
-const hitList = [];
-function drawZastavky() {
-  hitList.length = 0;
-  const s = cam.s;
-  for (const z of svet.stops) {
-    const vlak = z.d.includes('vlak');
-    if (!vlak && s < 0.22) continue;
-    const [sx, sy] = toScreen(z.x, z.y); if (!inView(sx, sy)) continue;
-    const sel = vybrano && vybrano.z === z;
-    if (vlak) {
-      ctx.fillStyle = C.vlak; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(sx, sy, sel ? 9 : 7, 0, 7); ctx.fill(); ctx.stroke();
-      if (s > 0.03) label(z.n.replace(/,,/g, ', '), sx, sy - 20, { size: 13, bg: sel ? '#ffe9a8' : '#fffbf0' });
-    } else {
-      ctx.fillStyle = '#fffbf0'; ctx.strokeStyle = C.modra; ctx.lineWidth = sel ? 3.5 : 2.5;
-      ctx.beginPath(); ctx.arc(sx, sy, sel ? 9 : 7, 0, 7); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = C.modra; ctx.font = '800 9px Nunito, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Z', sx, sy + 0.5);
-      if (s > 0.9 || sel) label(jmeno(z.n), sx, sy - 18, { size: 12 });
-    }
-    hitList.push({ typ: 'z', z, sx, sy, r: 16 });
-  }
-}
-const jmeno = n => n.replace(/,,/g, ', ');
-
-function drawPoi() {
-  const s = cam.s; if (s < 0.3) return;
-  for (const p of svet.poi) {
-    const [sx, sy] = toScreen(p.x, p.y); if (!inView(sx, sy)) continue;
-    const def = POI[p.t]; if (!def) continue;
-    ctx.fillStyle = def[1]; ctx.strokeStyle = '#fffbf0'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(sx, sy, 11, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.save(); ctx.translate(sx - 7, sy - 7); ctx.scale(14 / 24, 14 / 24); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.6; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke(iconPath(p.t)); ctx.restore();
-    if (s > 0.8) { ctx.font = '800 12px Nunito, system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,251,240,.95)'; ctx.fillStyle = C.ink; ctx.strokeText(p.n, sx + 15, sy); ctx.fillText(p.n, sx + 15, sy); }
-    hitList.push({ typ: 'p', p, sx, sy, r: 14 });
-  }
-}
-
-function vozidloTvar(k, x, y, a, sel) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-  ctx.strokeStyle = sel ? '#ffe14d' : C.hneda; ctx.lineWidth = sel ? 3.5 : 2;
-  if (k === 'vlak') {
-    for (let i = 0; i < 3; i++) { ctx.fillStyle = i === 2 ? C.acc : C.vlak; ctx.beginPath(); ctx.roundRect(-27 + i * 18, -6, 16, 12, i === 2 ? [3, 6, 6, 3] : 3); ctx.fill(); ctx.stroke(); }
-  } else {
-    ctx.fillStyle = k === 'mhd' ? C.mhd : C.bus; ctx.beginPath(); ctx.roundRect(-12, -6.5, 24, 13, [3, 6, 6, 3]); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(5, -4, 4, 8);
-  }
-  ctx.restore();
-}
-function drawVozidla(now) {
-  const list = provoz.polohy(now);
-  const kresli = [];
-  for (const q of list) {
-    if (!filtr[q.v.druh]) continue;
-    const [sx, sy] = toScreen(q.x, q.y); if (!inView(sx, sy)) continue;
-    kresli.push({ ...q, sx, sy });
-  }
-  for (const q of kresli) {
-    const sel = vybrano && vybrano.v && vybrano.v.id === q.v.id;
-    vozidloTvar(q.v.druh, q.sx, q.sy, q.a, sel);
-    if (cam.s > 0.025 || sel) {
-      const zp = q.usek ? q.usek.zp : 0;
-      label(q.v.linka, q.sx, q.sy - 18, { size: 11, pad: 4, bg: q.v.druh === 'vlak' ? C.vlak : q.v.druh === 'mhd' ? C.mhd : C.bus, fg: q.v.druh === 'bus' ? C.ink : '#fff', border: zp >= 3 ? '#c0392b' : C.hneda });
-    }
-    hitList.push({ typ: 'v', v: q.v, sx: q.sx, sy: q.sy, r: 22 });
-  }
-  $('pocet').textContent = provoz.ukazka ? 'UKÁZKA – živá data se nenačetla' : `${provoz.stav} · ${kresli.length} vozidel v záběru`;
-  if (vybrano && vybrano.v) infoVozidlo(vybrano.v, list.find(q => q.v.id === vybrano.v.id));
-}
-
-/* ---------- ovládání: posun, zoom, klepnutí ---------- */
-const ptr = new Map(); let pinch = null, moved = 0, last = null;
-cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; last = [e.clientX, e.clientY]; if (ptr.size === 2) pinch = pinchState(); });
-cv.addEventListener('pointermove', e => {
-  if (!ptr.has(e.pointerId)) return;
-  const prev = ptr.get(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]);
-  if (ptr.size === 1) { const dx = e.clientX - prev[0], dy = e.clientY - prev[1]; moved += Math.abs(dx) + Math.abs(dy); cam.x -= dx / cam.s; cam.y -= dy / cam.s; clamp(); }
-  else if (ptr.size === 2 && pinch) { const n = pinchState(); zoomAt(n.d / pinch.d, n.cx, n.cy); cam.x -= (n.cx - pinch.cx) / cam.s; cam.y -= (n.cy - pinch.cy) / cam.s; clamp(); pinch = n; moved += 10; }
-});
-const up = e => {
-  if (!ptr.has(e.pointerId)) return; ptr.delete(e.pointerId); if (ptr.size < 2) pinch = null;
-  if (ptr.size === 0 && moved < 8 && last) tap(last[0], last[1]);
-};
-cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-function pinchState() { const [a, b] = [...ptr.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 }; }
-cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
-cv.addEventListener('dblclick', e => zoomAt(2, e.clientX, e.clientY));
-$('plus').onclick = () => zoomAt(1.6, W / 2, H / 2);
-$('minus').onclick = () => zoomAt(1 / 1.6, W / 2, H / 2);
-$('cely').onclick = () => fit();
-for (const k of Object.keys(filtr)) { const b = $('f-' + k); b.onclick = () => { filtr[k] = !filtr[k]; b.setAttribute('aria-pressed', filtr[k]); }; }
-
-function tap(x, y) {
-  let best = null, bd = 1e9;
-  for (const h of hitList) { const d = Math.hypot(h.sx - x, h.sy - y); if (d < h.r && d < bd) { bd = d; best = h; } }
-  if (!best) { zavri(); return; }
-  if (best.typ === 'v') { vybrano = { v: best.v }; }
-  else if (best.typ === 'z') { vybrano = { z: best.z }; tabule(best.z); }
-  else { vybrano = { p: best.p }; infoMisto(best.p); }
-}
-
-/* ---------- informační panel ---------- */
+/* ---------- panel a záložky ---------- */
 const panel = $('panel'), obsah = $('obsah');
-function otevri(html) { obsah.innerHTML = html; panel.hidden = false; }
-function zavri() { vybrano = null; panel.hidden = true; }
-$('zavrit').onclick = zavri;
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const hhmm = ms => new Date(ms).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
-const DRUH = { vlak: 'Vlak', bus: 'Autobus', mhd: 'MHD' };
-const zpTxt = z => z == null ? '<span class="sede">bez údaje o zpoždění</span>' : z >= 1 ? `<span class="pozde">+${z} min</span>` : '<span class="vcas">včas</span>';
-const odznak = (l, d) => `<span class="linka ${d}">${esc(l)}</span>`;
+let znacka = '', zalozka = 'mapa';
+const ui = {
+  otevri(html, po) { obsah.innerHTML = html; panel.hidden = false; panel.scrollTop = 0; znacka = ''; if (po) po(obsah); },
+  zavri() { panel.hidden = true; znacka = ''; },
+  vyska: () => (panel.hidden ? 0 : panel.getBoundingClientRect().height) + 70,
+  hlaska(t) { const h = $('hlaska'); h.textContent = t; h.hidden = false; clearTimeout(h._t); h._t = setTimeout(() => { h.hidden = true; }, 3500); },
+  aktualni: () => znacka, oznac: z => { znacka = z; },
+  prepni: z => prepni(z),
+};
+$('zavrit').onclick = () => { if (zalozka === 'mapa') { mapa.vybrano = null; mapa.trasy = []; } ui.zavri(); };
 
-let infoKey = '';
+const venku = vytvorVenku({ mapa, svet, ui });
+const hra = vytvorHru({ mapa, svet, ui, venku });
+
+function prepni(z) {
+  if (zalozka === 'hra' && z !== 'hra') hra.ukonci();
+  zalozka = z;
+  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.z === z ? 'page' : 'false'));
+  $('filtry').hidden = z !== 'mapa';
+  if (z === 'mapa') { if (!venku.bezi()) { mapa.trasy = []; mapa.body = []; } mapa.vybrano = null; mapa.onTap = tapMapa; ui.zavri(); }
+  else if (z === 'hra') { if (venku.bezi()) { ui.hlaska('Nejdřív dokonči nebo ukonči cestu venku.'); prepni('venku'); return; } hra.zobraz(); }
+  else if (z === 'venku') { mapa.onTap = null; venku.zobraz(); }
+  else if (z === 'ja') { mapa.onTap = tapJa; ja(); }
+}
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => prepni(b.dataset.z));
+
+/* ---------- záložka Mapa: vozidla, jízdní řád zastávek, místa ---------- */
+const DRUH = { vlak: 'Vlak', bus: 'Autobus', mhd: 'MHD' };
+const odznak = (l, d) => `<span class="linka ${d}">${esc(l)}</span>`;
+const zpTxt = z => z == null ? '<span class="sede">bez údaje o zpoždění</span>' : z >= 1 ? `<span class="pozde">+${z} min</span>` : '<span class="vcas">včas</span>';
+
+function tapMapa(hit) {
+  if (!hit) { mapa.vybrano = null; mapa.trasy = []; ui.zavri(); return; }
+  if (hit.typ === 'v') { mapa.vybrano = { v: hit.v }; infoVozidlo(hit.v, hit.q); }
+  else if (hit.typ === 'z') { mapa.vybrano = { z: hit.z }; mapa.trasy = []; tabule(hit.z); }
+  else if (hit.typ === 'p') { mapa.vybrano = { p: hit.p }; infoMisto(hit.p); }
+  else if (hit.typ === 'm') { ui.otevri(`<h2>${esc(hit.m.ikona)} ${esc(hit.m.nazev)}</h2><p class="pozn">Tvoje místo – uložené jen v tomto zařízení.</p>`); }
+}
+
 function infoVozidlo(v, q) {
-  if (!q) { otevri(`<h2>${odznak(v.linka, v.druh)} ${esc(DRUH[v.druh])}</h2><p class="pozn">Spoj už dojel nebo zatím nevyjel.</p>`); infoKey = ''; return; }
-  const u = q.usek, d = q.dalsi;
-  const key = v.id + q.stoji + (u && u.prij) + (d && d.odj) + provoz.stav; if (key === infoKey && !panel.hidden) return; infoKey = key;
+  if (provoz.ukazka) { ui.otevri(`<h2>${odznak(v.linka, v.druh)} ${DRUH[v.druh]}</h2><p class="pozn">Ukázkové vozidlo – živá data se nenačetla.</p>`); return; }
+  const u = q && q.usek, d = q && q.dalsi;
   const nazev = v.nazev && v.nazev !== v.linka && !/^MHD/i.test(v.nazev) ? v.nazev : '';
-  otevri(`<h2>${odznak(v.linka, v.druh)} ${esc(DRUH[v.druh])} ${esc(nazev)}</h2>
-    ${provoz.ukazka ? '<p class="pozn">Ukázkové vozidlo – živá data se nenačetla.</p>' : `
-    <dl>${q.stoji
-      ? `<dt>Teď stojí v zastávce</dt><dd>${esc(jmeno(u.do))}</dd>${d ? `<dt>Odjíždí</dt><dd>${hhmm(d.odj)} do zastávky ${esc(jmeno(d.do))}</dd>` : ''}`
-      : `<dt>Jede</dt><dd>${esc(jmeno(u.z))} → ${esc(jmeno(u.do))}</dd><dt>Příjezd do zastávky ${esc(jmeno(u.do))}</dt><dd>${hhmm(u.prij)}</dd>`}
-    <dt>Zpoždění</dt><dd>${zpTxt(u.zp)}</dd></dl>`}
-    <p class="tip"><b>Víš, co je zpoždění?</b> Spoj jede později, než je napsáno v jízdním řádu.</p>`);
+  ui.otevri(`<h2>${odznak(v.linka, v.druh)} ${DRUH[v.druh]} ${esc(nazev)}</h2>
+    ${u ? `<dl>${q.stoji ? `<dt>Stojí v zastávce</dt><dd>${esc(jmeno(u.do))}</dd>${d ? `<dt>Odjíždí</dt><dd>${hhmm(d.odj)}</dd>` : ''}`
+      : `<dt>Jede</dt><dd>${esc(jmeno(u.z))} → ${esc(jmeno(u.do))}</dd><dt>Příjezd</dt><dd>${hhmm(u.prij)}</dd>`}<dt>Zpoždění</dt><dd>${zpTxt(u.zp)}</dd></dl>` : ''}
+    <div id="trasa-spoje"><p class="pozn">Načítám celou trasu…</p></div>${pojem('zpozdeni')}`);
+  trasaSpoje(v.id, $('trasa-spoje'));
 }
-function infoMisto(p) {
-  infoKey = '';
-  otevri(`<h2>${esc(p.n)}</h2><p class="smer">${esc(POI[p.t]?.[0] || '')}</p><p class="pozn">Brzy odsud půjde naplánovat cesta.</p>`);
-}
-async function tabule(z) {
-  infoKey = '';
-  otevri(`<h2>${esc(jmeno(z.n))}</h2><p class="smer">Jízdní řád – odjezdy</p><p class="pozn">Načítám…</p>`);
+
+// celá trasa spoje: zastávky s časy a čára na mapě
+async function trasaSpoje(trip, el, odZastavky) {
   try {
-    const r = await fetch(`/api/odjezdy?lat=${z.lat}&lon=${z.lon}`); const j = await r.json();
-    if (!vybrano || vybrano.z !== z) return;
-    if (!r.ok) throw new Error(j.chyba || 'chyba');
-    const rows = j.odjezdy.map(o => `<tr><td>${odznak(o.linka, o.druh)}</td><td class="sm">${esc(jmeno(o.smer))}${o.nastupiste ? `<small>nástupiště ${esc(o.nastupiste)}</small>` : ''}</td>
+    const t = await api.spoj(trip);
+    if (!el.isConnected) return;
+    const P = svet.proj; let pts = [];
+    try { pts = decode(t.g, t.pr).map(q => [P.x(q[1]), P.y(q[0])]); } catch { /* bez tvaru */ }
+    mapa.trasy = pts.length > 1 ? [{ pts, barva: t.druh === 'vlak' ? C.vlak : t.druh === 'mhd' ? C.mhd : '#d99a1e', sirka: 5 }] : [];
+    const now = Date.now();
+    el.innerHTML = `<p class="smer">směr <b>${esc(jmeno(t.smer))}</b></p><ol class="zastavky-jizda">${t.zastavky.map(s => {
+      const cas = s.odj || s.prij, minula = cas && cas < now - 60_000, zde = odZastavky && s.n === odZastavky;
+      return `<li class="${minula ? 'hotovo' : ''} ${zde ? 'ted' : ''}">${esc(jmeno(s.n))}<small>${cas ? hhmm(cas) : ''}${s.zp ? ` <span class="pozde">+${s.zp}</span>` : ''}</small></li>`;
+    }).join('')}</ol>`;
+  } catch (e) { if (el.isConnected) el.innerHTML = `<p class="pozn">${esc(e.message)}</p>`; }
+}
+
+function infoMisto(p) {
+  ui.otevri(`<h2>${esc(jmeno(p.n))}</h2><p class="smer">${esc(POI[p.t]?.[0] || '')}</p>
+    <button class="druhe" data-a="venku">Jet sem naostro (hra venku)</button>`, el => el.querySelector('[data-a=venku]').onclick = () => venku.zCile(p));
+}
+
+async function tabule(z) {
+  ui.otevri(`<h2>${esc(jmeno(z.n))}</h2><p class="smer">Jízdní řád – odjezdy</p><p class="pozn">Načítám…</p>`);
+  try {
+    const j = await api.odjezdy(z);
+    if (!mapa.vybrano || mapa.vybrano.z !== z) return;
+    const rows = j.odjezdy.map((o, i) => `<tr data-i="${i}" class="klik"><td>${odznak(o.linka, o.druh)}</td><td class="sm">${esc(jmeno(o.smer))}${o.nastupiste ? `<small>nástupiště ${esc(o.nastupiste)}</small>` : ''}</td>
       <td class="cas">${hhmm(o.plan)}${o.zpozdeni ? `<small class="pozde">+${o.zpozdeni}</small>` : ''}</td><td class="za">${zaMin(o.cas)}</td></tr>`).join('');
-    otevri(`<h2>${esc(jmeno(z.n))}</h2><p class="smer">Jízdní řád – odjezdy · ${hhmm(j.t)}</p>
+    ui.otevri(`<h2>${esc(jmeno(z.n))}</h2><p class="smer">Jízdní řád – odjezdy · ${hhmm(j.t)} · klepni na spoj pro celou trasu</p>
       ${rows ? `<table class="tab"><tbody>${rows}</tbody></table>` : '<p class="pozn">V nejbližší době odsud nic nejede.</p>'}
-      <p class="tip"><b>Víš, co je nástupiště?</b> Místo na zastávce nebo nádraží, odkud spoj odjíždí.</p>`);
+      ${pojem('nastupiste')}`, el => el.querySelectorAll('tr[data-i]').forEach(r => r.onclick = () => {
+      const o = j.odjezdy[+r.dataset.i];
+      ui.otevri(`<h2>${odznak(o.linka, o.druh)} směr ${esc(jmeno(o.smer))}</h2><p class="smer">Odjezd ze zastávky ${esc(jmeno(z.n))} v ${hhmm(o.cas)}${o.nastupiste ? `, nástupiště ${esc(o.nastupiste)}` : ''}</p>
+        <div id="trasa-spoje"><p class="pozn">Načítám trasu…</p></div><button class="druhe" data-a="zpet">Zpět na odjezdy</button>`, el2 => el2.querySelector('[data-a=zpet]').onclick = () => { mapa.trasy = []; tabule(z); });
+      trasaSpoje(o.trip, $('trasa-spoje'), o.zastavka);
+    }));
   } catch (e) {
-    if (vybrano && vybrano.z === z) otevri(`<h2>${esc(jmeno(z.n))}</h2><p class="pozn">Jízdní řád teď nejde načíst. Zkus to za chvíli.</p>`);
+    if (mapa.vybrano && mapa.vybrano.z === z) ui.otevri(`<h2>${esc(jmeno(z.n))}</h2><p class="pozn">${esc(e.message)} Zkus to za chvíli.</p>`);
   }
 }
 const zaMin = ms => { const m = Math.round((ms - Date.now()) / 60000); return m <= 0 ? 'teď' : m < 60 ? `za ${m} min` : ''; };
 
-/* ---------- start ---------- */
+/* ---------- záložka Já: body, odznaky, sbírka, moje místa, nastavení, pojmy ---------- */
+const IKONY = ['🏠', '👵', '🏫', '⚽', '🎵', '🧒', '🏥', '🛒', '⭐'];
+let pridavam = null;
+function tapJa(hit, w) {
+  if (!pridavam) return;
+  const [lat, lon] = svet.proj.ll(w[0], w[1]);
+  pridavam = { lat, lon, x: w[0], y: w[1] };
+  mapa.body = [{ x: w[0], y: w[1], typ: 'moje', znak: '★', barva: '#d9a12c' }];
+  formularMista();
+}
+function formularMista() {
+  ui.otevri(`<h2>Nové místo</h2>${pridavam.lat ? '<p class="smer">Místo je označené na mapě. Klepnutím ho můžeš posunout.</p>' : '<p class="smer">Klepni do mapy, kde místo je.</p>'}
+    <label class="hledat">Název <input id="m-nazev" maxlength="24" placeholder="Domov, Babička, Škola…"></label>
+    <div class="ikony">${IKONY.map((i, k) => `<button data-ik="${k}" class="${k === 0 ? 'vybrana' : ''}">${i}</button>`).join('')}</div>
+    <button class="hlavni" data-a="ulozit" ${pridavam.lat ? '' : 'disabled'}>Uložit místo</button><button class="druhe" data-a="zrusit">Zrušit</button>
+    <p class="pozn">Místo se uloží jen v tomto zařízení. Nikam se neposílá.</p>`, el => {
+    let ik = IKONY[0];
+    el.querySelectorAll('[data-ik]').forEach(b => b.onclick = () => { ik = IKONY[+b.dataset.ik]; el.querySelectorAll('[data-ik]').forEach(x => x.classList.toggle('vybrana', x === b)); });
+    el.querySelector('[data-a=ulozit]').onclick = () => {
+      const n = el.querySelector('#m-nazev').value.trim(); if (!n) { ui.hlaska('Napiš název místa.'); return; }
+      U.pridejMisto({ nazev: n, ikona: ik, lat: +pridavam.lat.toFixed(5), lon: +pridavam.lon.toFixed(5) });
+      pridavam = null; mapa.body = []; obnovMista(); ja();
+    };
+    el.querySelector('[data-a=zrusit]').onclick = () => { pridavam = null; mapa.body = []; ja(); };
+  });
+}
+function obnovMista() { mapa.mojeMista = U.data().mista.map(m => ({ ...m, x: svet.proj.x(m.lon), y: svet.proj.y(m.lat) })); }
+
+function ja() {
+  const D = U.data();
+  ui.otevri(`<h2>Já</h2><p class="smer">${D.body} bodů · ${Object.keys(D.hvezdy).length} splněných úkolů</p>
+    <h3>Odznaky</h3><div class="odznaky">${Object.entries(ODZNAKY).map(([k, [n, p]]) => `<div class="odznak ${D.odznaky.includes(k) ? 'mam' : ''}"><span>${D.odznaky.includes(k) ? '🏅' : '○'}</span>${esc(n)}<small>${esc(p)}</small></div>`).join('')}</div>
+    <h3>Moje místa</h3>${D.mista.length ? `<div class="volby">${D.mista.map(m => `<div class="misto"><span class="emoji">${esc(m.ikona)}</span><b>${esc(m.nazev)}</b><button class="mala" data-del="${m.id}">Smazat</button></div>`).join('')}</div>` : '<p class="pozn">Zatím žádná. Přidej si domov, babičku, školu…</p>'}
+    <button class="druhe" data-a="pridat">+ Přidat místo</button>
+    <h3>Sbírka zastávek (${D.zastavky.length})</h3><p class="pozn">${D.zastavky.length ? D.zastavky.map(n => esc(jmeno(n))).join(' · ') : 'Zastávky sbíráš tím, že na nich ve hře nastoupíš nebo vystoupíš.'}</p>
+    <h3>Nastavení</h3>
+    <label class="prepinac"><input type="checkbox" id="n-hlas" ${D.nastaveni.hlas ? 'checked' : ''}> Mluvené pokyny ve hře venku</label>
+    <label class="prepinac"><input type="checkbox" id="n-rodic" ${D.nastaveni.rodic ? 'checked' : ''}> Připomínat, ať jedu s dospělým</label>
+    <h3>Slovníček</h3>${Object.values(POJMY).map(([n, t]) => `<details><summary>${esc(n)}</summary><p>${esc(t)}</p></details>`).join('')}
+    <h3>Přenos do jiného zařízení</h3><p class="pozn">Postup je uložený jen tady. Kód si zkopíruj a vlož v jiném zařízení.</p>
+    <button class="druhe" data-a="export">Zobrazit kód</button><button class="druhe" data-a="import">Vložit kód</button>
+    <h3>O hře</h3><p class="pozn">emhadecko je otevřený projekt bez reklam a nákupů. Jízdní řády a polohy vozidel: <a href="https://transitous.org/" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">zdroje dat</a>). Mapa © přispěvatelé <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Kontakt: <a href="mailto:Jan.novak.chvaletice@gmail.com">Jan.novak.chvaletice@gmail.com</a>. <a href="https://github.com/jannovakchvaletice-glitch/emhadecko" target="_blank" rel="noopener">Zdrojový kód</a>.</p>
+    <button class="druhe nebezpecne" data-a="smazat">Smazat všechen postup</button>`, el => {
+    el.querySelector('[data-a=pridat]').onclick = () => { pridavam = {}; formularMista(); };
+    el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { U.smazMisto(b.dataset.del); obnovMista(); ja(); });
+    el.querySelector('#n-hlas').onchange = e => U.nastav('hlas', e.target.checked);
+    el.querySelector('#n-rodic').onchange = e => U.nastav('rodic', e.target.checked);
+    el.querySelector('[data-a=export]').onclick = () => ui.otevri(`<h2>Kód postupu</h2><textarea readonly class="kod">${esc(U.exportuj())}</textarea><button class="druhe" data-a="z">Zpět</button>`, e2 => { e2.querySelector('textarea').select(); e2.querySelector('[data-a=z]').onclick = ja; });
+    el.querySelector('[data-a=import]').onclick = () => ui.otevri(`<h2>Vložit kód</h2><textarea class="kod" id="kod"></textarea><button class="hlavni" data-a="ok">Načíst</button><button class="druhe" data-a="z">Zpět</button>`, e2 => {
+      e2.querySelector('[data-a=ok]').onclick = () => { try { U.importuj(e2.querySelector('#kod').value); obnovMista(); ui.hlaska('Postup načten.'); ja(); } catch { ui.hlaska('Kód není platný.'); } };
+      e2.querySelector('[data-a=z]').onclick = ja;
+    });
+    el.querySelector('[data-a=smazat]').onclick = () => ui.otevri(`<h2>Opravdu smazat?</h2><p>Smažou se body, odznaky, sbírka i tvoje místa. Nejde to vrátit.</p><button class="druhe nebezpecne" data-a="ano">Ano, smazat</button><button class="hlavni" data-a="ne">Ne</button>`, e2 => {
+      e2.querySelector('[data-a=ano]').onclick = () => { U.smazVse(); obnovMista(); ja(); };
+      e2.querySelector('[data-a=ne]').onclick = ja;
+    });
+  });
+}
+
+/* ---------- ovládání mapy a stav ---------- */
+for (const k of Object.keys(mapa.filtr)) { const b = $('f-' + k); b.onclick = () => { mapa.filtr[k] = !mapa.filtr[k]; b.setAttribute('aria-pressed', mapa.filtr[k]); }; }
+$('plus').onclick = () => mapa.zoom(1.6);
+$('minus').onclick = () => mapa.zoom(1 / 1.6);
+$('cely').onclick = () => mapa.fit();
+setInterval(() => { $('pocet').textContent = mapa.stav || 'načítám…'; }, 1000);
+
 async function start() {
-  resize(); pat = patterns(bctx);
-  svet.onChange = () => { ver++; };
-  addEventListener('resize', () => { resize(); clamp(); });
-  try { await svet.init(); } catch (e) { $('pocet').textContent = 'Mapová data se nenačetla.'; return; }
+  try { await svet.init(); } catch { $('pocet').textContent = 'Mapová data se nenačetla.'; return; }
   if (svet.meta.ukazka) $('data').hidden = false;
-  fit(); requestAnimationFrame(frame);
+  obnovMista();
+  mapa.start(); prepni('mapa');
   provoz.start();
   document.fonts?.load('400 20px "Patrick Hand"');
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
-window.emhadecko = { svet, provoz, cam }; // pro ladění v konzoli
+window.emhadecko = { svet, provoz, mapa, cam: mapa.cam }; // pro ladění v konzoli
 start();

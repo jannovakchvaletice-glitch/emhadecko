@@ -40,6 +40,7 @@ async function main() {
     line = line.replace(/^\x1e/, '').trim(); if (!line) continue;
     let f; try { f = JSON.parse(line); } catch { continue; }
     const t = f.properties || {}, g = f.geometry; if (!g) continue; n++;
+    if (t.name) t.name = String(t.name).replace(/[\u200e\u200f\u202a-\u202e]/g, '').trim();
     // body: obce a zastávky
     if (g.type === 'Point') {
       const [lon, lat] = g.coordinates;

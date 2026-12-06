@@ -2,14 +2,20 @@
 
 Vzdělávací hra pro děti: jak naplánovat cestu veřejnou dopravou v okrese Kutná Hora a pak si ji opravdu projet. Hra běží v prohlížeči nad skutečnými jízdními řády a polohami vlaků a autobusů.
 
-**Stav:** etapa 1 – mapa okresu se skutečnými vlaky a autobusy a jízdním řádem zastávek.
+**Stav:** vývojová verze ke společnému testování (viz [TESTOVANI.md](TESTOVANI.md)):
+- **Mapa** okresu se skutečnými vlaky a autobusy, jízdní řád každé zastávky a celá trasa každého spoje.
+- **Hrát** – 14 úkolů ve 4 úrovních (přímý spoj, přestup, čas příjezdu, zpoždění a výluka) a cesty mezi vlastními místy. Vyhodnocení podle skutečného jízdního řádu, hvězdy, body, odznaky a sbírka zastávek.
+- **Venku** – živé vedení po skutečné cestě: na zastávku, čekání, příjezd vozidla, jízda, upozornění před výstupem, do cíle. Hlas, vibrace, displej stále zapnutý.
+- **Já** – odznaky, vlastní místa (jen v zařízení), nastavení, slovníček pojmů, přenos postupu kódem.
+- Instalace jako aplikace (PWA), mapa funguje i se slabým signálem.
 
 ## Struktura
 - `public/` – webová aplikace (bez frameworku, ES moduly, vlastní písma)
   - `js/svet.js` – mapová data okresu (přehled + dlaždice ~2 × 2 km) a vykreslení ve stylu „kreslená mapa“
   - `js/provoz.js` – polohy vozidel z `/api/vozidla`; když živá data nejdou, jede označený ukázkový provoz
   - `data/okres/` – data okresu z OpenStreetMap (vytváří je GitHub Actions), `data/demo-kh/` – záložní výřez Kutné Hory
-- `netlify/functions/` – `GET /api/vozidla` (vozidla v okrese, sdílená cache 20 s) a `GET /api/odjezdy?lat=&lon=` (jízdní řád zastávky, cache 60 s)
+- `public/js/` – `app.js` (záložky), `mapa.js` (vykreslení a ovládání), `hra.js` (plánovací hra), `ukoly.js` (katalog úkolů), `venku.js` (hra venku), `ulozeni.js` (postup jen v zařízení), `pojmy.js` (slovníček)
+- `netlify/functions/` – `GET /api/vozidla` (vozidla v okrese, cache 20 s), `GET /api/odjezdy?lat=&lon=[&cas=]` (jízdní řád zastávky, cache 60 s), `GET /api/spoj?trip=` (celá trasa spoje), `GET /api/plan?z=&do=&cas=[&prijezd=1]` (vyhledání spojení, cache 10 min, strop 500 dotazů denně)
 - `lib/provoz.mts` – převod dat Transitous a odstranění duplicit
 - `scripts/okres.mjs` – zpracování dat okresu: workflow *Mapová data okresu* stáhne balík OSM celé ČR od Geofabriku, nástrojem osmium z něj vyřízne okres (relace 441861) a skript z výřezu vytvoří dlaždice, místa a zastávky
 - `test/` – testy: `npm test`
