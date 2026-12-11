@@ -2,7 +2,7 @@
 // Čisté funkce bez síťového přístupu jsou testované v test/provoz.test.mts.
 
 // výřez okresů Kutná Hora a Kolín s rezervou (s, w, n, e); po stažení dat lze zpřesnit podle public/data/okres/meta.json
-export const BBOX = [49.66, 14.84, 50.20, 15.62] as const;
+export const BBOX = [49.66, 14.70, 50.19, 15.62] as const;
 // MOTIS podle „zoom“ vybírá, které spoje vrací; 14 je hodnota ověřená v /mapa projektu Stihnu to?
 export const ZOOM = 14;
 export const TRANSITOUS = 'https://api.transitous.org/api/';

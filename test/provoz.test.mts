@@ -83,7 +83,7 @@ test('dlouhé dálkové úseky, spoje mimo okres a dávno dojeté se vynechají'
 
 test('URL dotazu', () => {
   const u = tripsUrl(now);
-  assert.match(u, /^https:\/\/api\.transitous\.org\/api\/v5\/map\/trips\?zoom=14&min=49\.66,14\.84&max=50\.2,15\.62&startTime=/);
+  assert.match(u, /^https:\/\/api\.transitous\.org\/api\/v5\/map\/trips\?zoom=14&min=49\.66,14\.7&max=50\.19,15\.62&startTime=/);
 });
 
 import { normalizeBoard, pickStop, inBbox } from '../lib/provoz.mts';
