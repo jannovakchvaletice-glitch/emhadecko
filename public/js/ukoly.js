@@ -37,6 +37,19 @@ export const UKOLY = [
     text: 'Silnice do Čáslavi je zavřená a autobusy jezdí oklikou. Zkus to vlakem.' },
   { id: 'u14', uroven: 4, nazev: 'Jeď hned a hlídej zpoždění', a: ['nadrazi', 'Kutná Hora město'], b: ['kino', 'Kino Miloše Formana'], cas: { typ: 'ted' },
     text: 'Tenhle úkol se hraje teď, se skutečnými zpožděními. Podívej se na tabuli, jestli tvůj spoj nemá zpoždění.' },
+  // okres Kolín
+  { id: 'u15', uroven: 1, nazev: 'Z kolínského nádraží do Vodního světa', a: ['nadrazi', 'Kolín'], b: ['koupaliste', 'Vodní svět Kolín'], cas: { hhmm: '13:00', typ: 'odjezd' },
+    text: 'Přijel jsi vlakem do Kolína a chceš se jít vykoupat do Vodního světa. Zkus městskou dopravu.' },
+  { id: 'u16', uroven: 2, nazev: 'Z Peček do skanzenu v Kouřimi', a: ['nadrazi', 'Pečky'], b: ['muzeum', 'Skansen Kouřim'], cas: { hhmm: '09:30', typ: 'odjezd' },
+    text: 'Z nádraží v Pečkách jedeš na výlet do skanzenu v Kouřimi. Asi budeš přestupovat.' },
+  { id: 'u17', uroven: 2, nazev: 'Z Kutné Hory do kolínské nemocnice', a: ['nadrazi', 'Kutná Hora hlavní nádraží'], b: ['nemocnice', 'Oblastní nemocnice Kolín'], cas: { hhmm: '14:00', typ: 'odjezd' },
+    text: 'Jedeš z Kutné Hory navštívit dědu do nemocnice v Kolíně.' },
+  { id: 'u18', uroven: 3, nazev: 'Ze Zásmuk na průmyslovku', a: ['nadrazi', 'Zásmuky'], b: ['skola', 'SPŠ Kolín'], cas: { hhmm: '07:45', typ: 'prijezd', pracovni: true },
+    text: 'Bydlíš v Zásmukách a na průmyslovku v Kolíně musíš dorazit nejpozději v 7:45.' },
+  { id: 'u19', uroven: 3, nazev: 'Z Týnce do kina na 17:30', a: ['nadrazi', 'Týnec nad Labem'], b: ['kino', 'Kino 99'], cas: { hhmm: '17:30', typ: 'prijezd' },
+    text: 'Film v kolínském Kině 99 začíná v 17:30. Z Týnce nad Labem tam musíš být včas.' },
+  { id: 'u20', uroven: 4, nazev: 'Výluka mezi Kolínem a Kutnou Horou', a: ['nadrazi', 'Kolín'], b: ['muzeum', 'České muzeum stříbra'], cas: { hhmm: '10:00', typ: 'odjezd' }, zakaz: 'vlak',
+    text: 'Na trati z Kolína do Kutné Hory se opravuje a vlaky nejezdí. Dostaň se do muzea stříbra jinak.' },
 ];
 
 const norm = s => String(s || '').replace(/[‎‏]/g, '').trim().toLowerCase();
