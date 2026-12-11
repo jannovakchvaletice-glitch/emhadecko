@@ -1,6 +1,17 @@
-# Mapová data se mění jednou měsíčně, písma nikdy – ať se zbytečně nestahují znovu.
-/data/*
+# Mapové dlaždice se mění jednou měsíčně, písma nikdy – ať se zbytečně nestahují znovu.
+# Meta, přehled, místa a zastávky jen krátce: určují, které dlaždice existují (po přidání okresu se musí projevit hned).
+/data/okres/t/*
   Cache-Control: public, max-age=86400
+/data/demo-kh/*
+  Cache-Control: public, max-age=86400
+/data/okres/meta.json
+  Cache-Control: public, max-age=300
+/data/okres/prehled.json
+  Cache-Control: public, max-age=300
+/data/okres/poi.json
+  Cache-Control: public, max-age=300
+/data/okres/zastavky.json
+  Cache-Control: public, max-age=300
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
 /sw.js

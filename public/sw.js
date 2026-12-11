@@ -1,5 +1,5 @@
 // Service worker: aplikace a mapová data fungují i se slabým signálem; živá data (/api) vždy ze sítě.
-const VERZE = 'emhadecko-v2';
+const VERZE = 'emhadecko-v3';
 const SHELL = ['/', '/css/app.css', '/js/app.js', '/js/mapa.js', '/js/svet.js', '/js/provoz.js', '/js/geo.js', '/js/styl.js', '/js/hra.js', '/js/venku.js',
   '/js/api.js', '/js/ulozeni.js', '/js/pojmy.js', '/js/ukoly.js', '/js/cesta.js', '/manifest.json', '/icon-192.png',
   '/fonts/patrick-hand-latin-400-normal.woff2', '/fonts/patrick-hand-latin-ext-400-normal.woff2',
@@ -17,6 +17,9 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.open('emhadecko-data').then(async c => {
       const hit = await c.match(e.request);
       const net = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);
+      // meta, přehled, místa a zastávky určují, které dlaždice existují – ty se berou nejdřív ze sítě,
+      // aby se po aktualizaci dat (např. přidání okresu) neukazovala stará mapa; dlaždice z mezipaměti
+      if (!u.pathname.includes('/t/')) return net.then(r => r || hit);
       return hit || net;
     }));
     return;
