@@ -12,12 +12,12 @@ export class Svet {
   async init() {
     for (const base of ['/data/okres/', '/data/demo-kh/']) {
       try {
-        const meta = await getJson(base + 'meta.json');
+        const meta = await getJson(base + 'meta.json', CERSTVE);
         this.base = base; this.meta = meta; break;
       } catch { /* zkusit další zdroj */ }
     }
     if (!this.meta) throw new Error('Mapová data nejsou k dispozici.');
-    const [ov, poi, st] = await Promise.all([getJson(this.base + 'prehled.json'), getJson(this.base + 'poi.json'), getJson(this.base + 'zastavky.json')]);
+    const [ov, poi, st] = await Promise.all([getJson(this.base + 'prehled.json', CERSTVE), getJson(this.base + 'poi.json', CERSTVE), getJson(this.base + 'zastavky.json', CERSTVE)]);
     const b = this.meta.bbox;
     this.proj = new Proj((b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
     this.bounds = { x0: this.proj.x(b[1]), x1: this.proj.x(b[3]), y0: this.proj.y(b[2]), y1: this.proj.y(b[0]) };
@@ -113,4 +113,7 @@ export class Svet {
   }
 }
 
-async function getJson(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }
+// meta, přehled, místa a zastávky vždy ověřit na serveru (při beze změny jen krátká odpověď 304), aby se nová data
+// – třeba přidaný okres – projevila hned a ne až po vypršení mezipaměti prohlížeče
+const CERSTVE = { cache: 'no-cache' };
+async function getJson(url, opt) { const r = await fetch(url, opt); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }
