@@ -16,3 +16,8 @@ id = "b54399771b4049d6a664ab3b681e7413"
 
 [observability]
 enabled = true
+
+# Náhledy (větve mimo produkční): vlastní úložiště KV, aby se testovací data nemíchala s ostrými.
+[[previews.kv_namespaces]]
+binding = "KV"
+id = "7d0919906a9f4e4d89320562bb1f0a53"
