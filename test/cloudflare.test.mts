@@ -42,3 +42,14 @@ test('plan: denní strop dotazů', async () => {
   assert.equal(r.status, 429);
   assert.equal(volani.length, 0);
 });
+
+import worker from '../src/worker.ts';
+test('worker: /api/* jde na funkce, ostatní na statické soubory', async () => {
+  podvrh(() => []);
+  const env = { KV: kv(), ASSETS: { fetch: async () => new Response('web') } };
+  assert.equal(await (await worker.fetch(req('/'), env as any)).text(), 'web');
+  assert.equal(await (await worker.fetch(req('/data/okres/meta.json'), env as any)).text(), 'web');
+  assert.equal((await worker.fetch(req('/api/vozidla'), env as any)).status, 200);
+  assert.equal((await worker.fetch(req('/api/neco'), env as any)).status, 404);
+  assert.equal((await worker.fetch(new Request('https://x/api/vozidla', { method: 'POST' }), env as any)).status, 405);
+});

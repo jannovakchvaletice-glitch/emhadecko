@@ -1,9 +1,18 @@
-# Cloudflare Pages: statický web ve složce public/, serverové funkce ve složce functions/ (cesty /api/*).
+# Cloudflare Worker se statickými soubory: web ze složky public/, serverové funkce /api/* v src/worker.ts.
 # Úložiště KV „emhadecko“ (vazba „KV“): párování zastávek, záložní snímek provozu, denní počet vyhledávání spojení.
 name = "emhadecko"
-pages_build_output_dir = "public"
+main = "src/worker.ts"
 compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+# Worker se spouští jen pro /api/*; statické soubory (mapa, data, aplikace) se servírují přímo a zdarma.
+run_worker_first = ["/api", "/api/*"]
 
 [[kv_namespaces]]
 binding = "KV"
 id = "b54399771b4049d6a664ab3b681e7413"
+
+[observability]
+enabled = true

@@ -10,7 +10,7 @@ Vzdělávací hra pro děti: jak naplánovat cestu veřejnou dopravou v okrese K
 - Instalace jako aplikace (PWA), mapa funguje i se slabým signálem.
 
 ## Hosting
-- **Cloudflare Pages** (větev `cloudflare`, připravuje se): statický web ze složky `public/`, serverové funkce ze složky `functions/api/` (stejné adresy `/api/*`), úložiště Workers KV (vazba `KV` ve `wrangler.toml`). Statické soubory jsou na bezplatném plánu bez omezení; funkce mají limit 100 000 požadavků denně.
+- **Cloudflare Workers** (větev `cloudflare`, přechod probíhá): statický web ze složky `public/` (Workers Static Assets), serverové funkce `/api/*` – vstup `src/worker.ts`, obsluhy ve `functions/api/`, úložiště Workers KV (vazba `KV` ve `wrangler.toml`). Statické soubory jsou na bezplatném plánu bez omezení; Worker má limit 100 000 požadavků denně.
 - Netlify (původní): `netlify/functions/`, `netlify.toml` – zůstává do dokončení přechodu.
 
 ## Struktura
