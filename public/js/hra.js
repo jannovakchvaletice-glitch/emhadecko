@@ -265,7 +265,7 @@ export const ODZNAKY = {
   sberatel10: ['Sběratel zastávek', 'Měj ve sbírce 10 zastávek.'],
   sberatel25: ['Velký sběratel', 'Měj ve sbírce 25 zastávek.'],
   uroven1: ['Začátečník', 'Splň všechny úkoly první úrovně.'],
-  vsechno: ['Mistr kraje', 'Splň všechny úkoly.'],
+  vsechno: ['Mistr mapy', 'Splň všechny úkoly.'],
   venku: ['Cestovatel naostro', 'Projeď cestu venku se hrou.'],
 };
 export { POJMY };
