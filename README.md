@@ -9,6 +9,10 @@ Vzdělávací hra pro děti: jak naplánovat cestu veřejnou dopravou v okrese K
 - **Já** – odznaky, vlastní místa (jen v zařízení), nastavení, slovníček pojmů, přenos postupu kódem.
 - Instalace jako aplikace (PWA), mapa funguje i se slabým signálem.
 
+## Hosting
+- **Cloudflare Pages** (větev `cloudflare`, připravuje se): statický web ze složky `public/`, serverové funkce ze složky `functions/api/` (stejné adresy `/api/*`), úložiště Workers KV (vazba `KV` ve `wrangler.toml`). Statické soubory jsou na bezplatném plánu bez omezení; funkce mají limit 100 000 požadavků denně.
+- Netlify (původní): `netlify/functions/`, `netlify.toml` – zůstává do dokončení přechodu.
+
 ## Struktura
 - `public/` – webová aplikace (bez frameworku, ES moduly, vlastní písma)
   - `js/svet.js` – mapová data okresu (přehled + dlaždice ~2 × 2 km) a vykreslení ve stylu „kreslená mapa“

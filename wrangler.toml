@@ -1,0 +1,5 @@
+# Cloudflare Pages: statický web ve složce public/, serverové funkce ve složce functions/ (cesty /api/*).
+# Úložiště KV (vazba „KV“) se doplní po založení jmenného prostoru; bez něj funkce běží, jen bez trvalé paměti.
+name = "emhadecko"
+pages_build_output_dir = "public"
+compatibility_date = "2026-12-01"
