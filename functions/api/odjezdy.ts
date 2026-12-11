@@ -9,7 +9,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   if (prilisCasto(request, 60)) return moc();
   const u = new URL(request.url);
   const lat = Math.round(Number(u.searchParams.get('lat')) * 1e5) / 1e5, lon = Math.round(Number(u.searchParams.get('lon')) * 1e5) / 1e5;
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !inBbox(lat, lon)) return json({ chyba: 'Zastávka mimo okres.' }, 400);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !inBbox(lat, lon)) return json({ chyba: 'Zastávka mimo mapu hry.' }, 400);
   const casParam = u.searchParams.get('cas');
   let cas: number | undefined;
   if (casParam) {

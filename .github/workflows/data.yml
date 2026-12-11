@@ -1,13 +1,13 @@
-# Mapová data okresu Kutná Hora z OpenStreetMap: balík ČR od Geofabriku → výřez okresu nástrojem osmium
+# Mapová data okresů Kutná Hora a Kolín z OpenStreetMap: balík ČR od Geofabriku → výřez okresů nástrojem osmium
 # → zpracování skriptem scripts/okres.mjs → public/data/okres/.
 # Běží po změně datových skriptů, jednou měsíčně a ručně (Actions → Mapová data okresu → Run workflow).
-name: Mapová data okresu
+name: Mapová data okresů
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['scripts/okres.mjs', 'scripts/lib/**', '.github/workflows/data.yml']
+    branches: [main, cloudflare]
+    paths: ['scripts/okres.mjs', 'scripts/hranice.mjs', 'scripts/lib/**', '.github/workflows/data.yml']
   schedule:
     - cron: '17 3 1 * *'
 
@@ -19,8 +19,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # relace hranice „okres Kutná Hora“ v OpenStreetMap
-  OKRES_RELACE: '441861'
+  # relace hranic okresů v OpenStreetMap: Kutná Hora 441861, Kolín 441315
+  OKRES_RELACE: 'r441861 r441315'
+  OBLAST_NAZEV: 'okresy Kutná Hora a Kolín'
 
 jobs:
   data:
@@ -41,9 +42,10 @@ jobs:
           {
             curl -fsSL --retry 3 -o cz.pbf https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
             ls -la cz.pbf
-            osmium getid -r -t cz.pbf r$OKRES_RELACE -o hranice.pbf
+            osmium getid -r -t cz.pbf $OKRES_RELACE -o hranice.pbf
             osmium export hranice.pbf --geometry-types=polygon -o hranice.geojson
-            osmium extract -p hranice.geojson -s smart cz.pbf -o okres.pbf
+            node $GITHUB_WORKSPACE/scripts/hranice.mjs hranice.geojson oblast.geojson "okres Kutná Hora" "okres Kolín"
+            osmium extract -p oblast.geojson -s smart cz.pbf -o okres.pbf
             osmium tags-filter okres.pbf nwr/highway nwr/railway nwr/waterway nwr/natural nwr/landuse nwr/leisure nwr/building nwr/amenity nwr/shop nwr/office nwr/historic nwr/tourism nwr/public_transport n/place -o filtr.pbf
             osmium export filtr.pbf -f geojsonseq -o okres.geojsonseq
             ls -la
@@ -51,7 +53,7 @@ jobs:
       - name: Zpracování dat
         run: |
           set -o pipefail
-          node scripts/okres.mjs /tmp/osm/hranice.geojson /tmp/osm/okres.geojsonseq 2>&1 | tee -a scripts/okres-posledni-beh.log
+          node scripts/okres.mjs /tmp/osm/oblast.geojson /tmp/osm/okres.geojsonseq 2>&1 | tee -a scripts/okres-posledni-beh.log
       - name: Uložení do repozitáře
         if: always()
         run: |
@@ -60,6 +62,6 @@ jobs:
           git add scripts/okres-posledni-beh.log
           git add public/data/okres || true
           if git diff --cached --quiet; then echo "Beze změn."; exit 0; fi
-          git commit -m "Mapová data okresu: aktualizace z OpenStreetMap"
-          git pull --rebase origin main
+          git commit -m "Mapová data okresů: aktualizace z OpenStreetMap"
+          git pull --rebase origin "$GITHUB_REF_NAME"
           git push

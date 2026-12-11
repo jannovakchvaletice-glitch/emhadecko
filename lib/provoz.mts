@@ -1,8 +1,8 @@
-// Živý provoz v okrese: dotaz na Transitous (MOTIS v5/map/trips), převod a odstranění duplicit.
+// Živý provoz v okresech Kutná Hora a Kolín: dotaz na Transitous (MOTIS v5/map/trips), převod a odstranění duplicit.
 // Čisté funkce bez síťového přístupu jsou testované v test/provoz.test.mts.
 
-// výřez okresu Kutná Hora s rezervou (s, w, n, e); po stažení dat okresu lze zpřesnit podle meta.json
-export const BBOX = [49.66, 14.98, 50.08, 15.62] as const;
+// výřez okresů Kutná Hora a Kolín s rezervou (s, w, n, e); po stažení dat lze zpřesnit podle public/data/okres/meta.json
+export const BBOX = [49.66, 14.84, 50.20, 15.62] as const;
 // MOTIS podle „zoom“ vybírá, které spoje vrací; 14 je hodnota ověřená v /mapa projektu Stihnu to?
 export const ZOOM = 14;
 export const TRANSITOUS = 'https://api.transitous.org/api/';
@@ -30,10 +30,11 @@ const CITY = /TRAM|TROLLEY|SUBWAY|METRO|FUNICULAR|CABLE/;
 // úseky delší než 45 min (dálkové spoje bez mezilehlých zastávek) by dávaly nesmyslné polohy
 const MAX_USEK = 45 * 60_000;
 
-// PID označuje městské linky „MHD 1“, „MHD 2“…; jiný spolehlivý údaj o MHD ve zdrojových datech není
+// PID označuje městské linky „MHD 1“, „MHD 2“… (Kutná Hora); MHD Kolín přichází z celostátních dat JDF
+// jen s jedno- či dvoumístným číslem („1“, „4“), kdežto příměstské linky mají tři a více číslic
 export function druhOf(mode: string, nazev = ''): Druh {
   if (RAIL.test(mode)) return 'vlak';
-  if (CITY.test(mode) || /^MHD\b/i.test(nazev)) return 'mhd';
+  if (CITY.test(mode) || /^MHD\b/i.test(nazev) || (/BUS/.test(mode) && /^\d{1,2}$/.test(nazev.trim()))) return 'mhd';
   return 'bus';
 }
 export function linkaOf(nazev: string): string {

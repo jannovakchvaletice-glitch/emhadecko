@@ -1,7 +1,7 @@
 import { fetchVozidla } from '../../lib/provoz.mts';
 import { type Env, sPameti, prilisCasto, json, moc } from '../_lib/sdilene.ts';
 
-// GET /api/vozidla – vlaky a autobusy v okrese Kutná Hora.
+// GET /api/vozidla – vlaky a autobusy v okresech Kutná Hora a Kolín.
 // Výsledek se drží 20 s v paměti instance, takže Transitous dostane jen pár dotazů za minutu.
 // Poslední platný snímek se každých 10 minut uloží do KV pro případ výpadku Transitous.
 const MAX_STARE = 15 * 60_000;

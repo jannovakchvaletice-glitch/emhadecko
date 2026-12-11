@@ -16,6 +16,9 @@ const seg = (id: string, name: string, mode: string, from: string, to: string, d
 test('druh a linka', () => {
   assert.equal(druhOf('REGIONAL_RAIL', 'S28'), 'vlak');
   assert.equal(druhOf('BUS', 'MHD 1'), 'mhd');
+  assert.equal(druhOf('BUS', '4'), 'mhd');      // MHD Kolín z dat JDF
+  assert.equal(druhOf('BUS', '705'), 'bus');
+  assert.equal(druhOf('COACH', '1'), 'bus');
   assert.equal(druhOf('BUS', '705'), 'bus');
   assert.equal(druhOf('COACH', 'FlixBus 167'), 'bus');
   assert.equal(linkaOf('S28 (Os 19217)'), 'S28');
@@ -80,7 +83,7 @@ test('dlouhé dálkové úseky, spoje mimo okres a dávno dojeté se vynechají'
 
 test('URL dotazu', () => {
   const u = tripsUrl(now);
-  assert.match(u, /^https:\/\/api\.transitous\.org\/api\/v5\/map\/trips\?zoom=14&min=49\.66,14\.98&max=50\.08,15\.62&startTime=/);
+  assert.match(u, /^https:\/\/api\.transitous\.org\/api\/v5\/map\/trips\?zoom=14&min=49\.66,14\.84&max=50\.2,15\.62&startTime=/);
 });
 
 import { normalizeBoard, pickStop, inBbox } from '../lib/provoz.mts';

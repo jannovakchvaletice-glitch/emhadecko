@@ -1,7 +1,7 @@
 {
   "name": "emhadecko – cestuj autobusem a vlakem",
   "short_name": "emhadecko",
-  "description": "Hra pro děti: naplánuj si cestu veřejnou dopravou v okrese Kutná Hora a pak si ji opravdu projeď.",
+  "description": "Hra pro děti: naplánuj si cestu veřejnou dopravou v okresech Kutná Hora a Kolín a pak si ji opravdu projeď.",
   "lang": "cs",
   "start_url": "/",
   "scope": "/",

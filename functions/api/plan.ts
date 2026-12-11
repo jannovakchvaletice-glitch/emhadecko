@@ -17,7 +17,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   if (prilisCasto(request, 20)) return moc();
   const u = new URL(request.url);
   const z = bod(u.searchParams.get('z')), k = bod(u.searchParams.get('do'));
-  if (!z || !k) return json({ chyba: 'Místo mimo okres.' }, 400);
+  if (!z || !k) return json({ chyba: 'Místo mimo mapu hry.' }, 400);
   let cas = Date.parse(u.searchParams.get('cas') || '') || Date.now();
   cas = Math.round(cas / 300_000) * 300_000;
   if (cas < Date.now() - 3_600_000 || cas > Date.now() + 8 * 86_400_000) return json({ chyba: 'Neplatný čas.' }, 400);

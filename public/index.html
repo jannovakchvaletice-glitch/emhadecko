@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>emhadecko – vlaky a autobusy v okrese Kutná Hora</title>
-<meta name="description" content="Hra pro děti: naplánuj si cestu autobusem a vlakem v okrese Kutná Hora a pak si ji opravdu projeď. Skutečné vlaky, autobusy a jízdní řád.">
+<title>emhadecko – vlaky a autobusy v okresech Kutná Hora a Kolín</title>
+<meta name="description" content="Hra pro děti: naplánuj si cestu autobusem a vlakem v okresech Kutná Hora a Kolín a pak si ji opravdu projeď. Skutečné vlaky, autobusy a jízdní řád.">
 <meta name="theme-color" content="#fbf3df">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon-192.png">
@@ -15,7 +15,7 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="maskot" viewBox="0 0 80 80"><rect x="8" y="10" width="64" height="52" rx="16" fill="#f2b134" stroke="#4a3628" stroke-width="3"/><rect x="16" y="18" width="48" height="16" rx="6" fill="#dff3ff" stroke="#4a3628" stroke-width="2.5"/><circle cx="29" cy="45" r="6" fill="#fff" stroke="#4a3628" stroke-width="2.5"/><circle cx="51" cy="45" r="6" fill="#fff" stroke="#4a3628" stroke-width="2.5"/><circle cx="30" cy="46" r="2.6" fill="#4a3628"/><circle cx="52" cy="46" r="2.6" fill="#4a3628"/><path d="M34 54q6 5 12 0" fill="none" stroke="#4a3628" stroke-width="2.5" stroke-linecap="round"/><circle cx="22" cy="65" r="7" fill="#4a3628"/><circle cx="58" cy="65" r="7" fill="#4a3628"/></symbol></svg>
 
-<canvas id="mapa" aria-label="Mapa okresu Kutná Hora s vlaky a autobusy"></canvas>
+<canvas id="mapa" aria-label="Mapa okresů Kutná Hora a Kolín s vlaky a autobusy"></canvas>
 
 <header id="hlava" class="karta">
   <svg class="maskot" viewBox="0 0 80 80" aria-hidden="true"><use href="#maskot"/></svg>
@@ -36,7 +36,7 @@
 <div id="zoom">
   <button id="plus" aria-label="Přiblížit">+</button>
   <button id="minus" aria-label="Oddálit">−</button>
-  <button id="cely" aria-label="Celý okres" title="Celý okres">⌂</button>
+  <button id="cely" aria-label="Celá mapa" title="Celá mapa">⌂</button>
 </div>
 
 <section id="panel" class="karta" hidden aria-live="polite">

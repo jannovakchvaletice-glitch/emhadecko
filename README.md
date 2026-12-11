@@ -1,6 +1,6 @@
 # emhadecko
 
-Vzdělávací hra pro děti: jak naplánovat cestu veřejnou dopravou v okrese Kutná Hora a pak si ji opravdu projet. Hra běží v prohlížeči nad skutečnými jízdními řády a polohami vlaků a autobusů.
+Vzdělávací hra pro děti: jak naplánovat cestu veřejnou dopravou v okresech Kutná Hora a Kolín a pak si ji opravdu projet. Hra běží v prohlížeči nad skutečnými jízdními řády a polohami vlaků a autobusů.
 
 **Stav:** vývojová verze ke společnému testování (viz [TESTOVANI.md](TESTOVANI.md)):
 - **Mapa** okresu se skutečnými vlaky a autobusy, jízdní řád každé zastávky a celá trasa každého spoje.
@@ -21,7 +21,7 @@ Vzdělávací hra pro děti: jak naplánovat cestu veřejnou dopravou v okrese K
 - `public/js/` – `app.js` (záložky), `mapa.js` (vykreslení a ovládání), `hra.js` (plánovací hra), `ukoly.js` (katalog úkolů), `venku.js` (hra venku), `ulozeni.js` (postup jen v zařízení), `pojmy.js` (slovníček)
 - `netlify/functions/` – `GET /api/vozidla` (vozidla v okrese, cache 20 s), `GET /api/odjezdy?lat=&lon=[&cas=]` (jízdní řád zastávky, cache 60 s), `GET /api/spoj?trip=` (celá trasa spoje), `GET /api/plan?z=&do=&cas=[&prijezd=1]` (vyhledání spojení, cache 10 min, strop 500 dotazů denně)
 - `lib/provoz.mts` – převod dat Transitous a odstranění duplicit
-- `scripts/okres.mjs` – zpracování dat okresu: workflow *Mapová data okresu* stáhne balík OSM celé ČR od Geofabriku, nástrojem osmium z něj vyřízne okres (relace 441861) a skript z výřezu vytvoří dlaždice, místa a zastávky
+- `scripts/okres.mjs` – zpracování dat okresu: workflow *Mapová data okresu* stáhne balík OSM celé ČR od Geofabriku, nástrojem osmium z něj vyřízne okresy Kutná Hora (relace 441861) a Kolín (relace 441315) a skript z výřezu vytvoří dlaždice, místa a zastávky
 - `test/` – testy: `npm test`
 
 ## Šetrnost k Transitous

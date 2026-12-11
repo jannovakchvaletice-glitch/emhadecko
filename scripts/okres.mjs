@@ -1,4 +1,4 @@
-// Zpracuje data OpenStreetMap okresu Kutná Hora do public/data/okres/.
+// Zpracuje data OpenStreetMap okresů (Kutná Hora a Kolín) do public/data/okres/.
 // Vstup připraví GitHub Actions (.github/workflows/data.yml) nástrojem osmium z balíku ČR od Geofabriku:
 //   node scripts/okres.mjs <hranice.geojson> <okres.geojsonseq>
 // Výstup: meta.json, prehled.json (celý okres, hrubě), t/<x>_<y>.json (detail ~2×2 km), poi.json, zastavky.json
@@ -10,7 +10,7 @@ import { classify, poiType, UNNAMED_OK, DEFAULT_NAME, AREAS, buildTiles, mergeSt
 const [hraniceSoubor, dataSoubor] = process.argv.slice(2);
 if (!hraniceSoubor || !dataSoubor) { console.error('Použití: node scripts/okres.mjs <hranice.geojson> <okres.geojsonseq>'); process.exit(1); }
 const OUT = new URL('../public/data/okres/', import.meta.url);
-const OKRES = 'okres Kutná Hora';
+const OKRES = process.env.OBLAST_NAZEV || 'okresy Kutná Hora a Kolín';
 
 const ll = ring => ring.map(([lon, lat]) => [lat, lon]);
 const outerRings = g => g.type === 'Polygon' ? [g.coordinates[0]] : g.type === 'MultiPolygon' ? g.coordinates.map(p => p[0]) : [];
@@ -27,7 +27,7 @@ async function main() {
   const hr = JSON.parse(await readFile(hraniceSoubor, 'utf8'));
   const geom = hr.type === 'FeatureCollection' ? hr.features[0].geometry : hr.type === 'Feature' ? hr.geometry : hr;
   const border = outerRings(geom).map(ll);
-  if (!border.length) throw new Error('Hranice okresu chybí');
+  if (!border.length) throw new Error('Hranice oblasti chybí');
   const bb = bboxOf(border.flat());
   const bbox = [bb[0] - 0.005, bb[1] - 0.008, bb[2] + 0.005, bb[3] + 0.008].map(v => +v.toFixed(4));
   console.log('bbox', bbox);
