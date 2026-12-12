@@ -181,3 +181,4 @@ body.v-kabine #filtry,body.v-kabine #zoom,body.v-kabine #hlava{visibility:hidden
 #panel.stranka{top:var(--nahore);bottom:calc(var(--nav) + var(--m2) + env(safe-area-inset-bottom));max-height:none;width:min(560px,calc(100vw - 24px));padding:var(--m4) var(--m4) var(--m5)}
 body.na-strance #filtry,body.na-strance #zoom,body.na-strance #zdroje{display:none}
 body.na-strance #mapa{filter:saturate(.5) opacity(.6)}
+.tab td:first-child{width:1%;padding-right:var(--m3)}
