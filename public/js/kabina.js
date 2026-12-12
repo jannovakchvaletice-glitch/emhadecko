@@ -125,8 +125,9 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     const p = pokynRidice({ vlak: J.vlak, s: J.s, stoji: !!(J.q && J.q.stoji), prij: J.q && J.q.usek && J.q.usek.prij, odj: J.q && J.q.dalsi && J.q.dalsi.odj, zs: J.T.zs, delka: J.T.delka, now });
     if (!J.pokyn || J.pokyn.text !== p.text) { J.pokyn = p; if (J.ridit) { pokynEl.innerHTML = `<span class="ik">${p.ikona}</span><div><b>${esc(p.text)}</b><small>${esc(p.detail)}</small></div>`; if (onPokyn) onPokyn(p); } }
     kresli();
-    const d = J.dalsi, txt = d ? `▶ ${esc(jmeno(d.n))}${d.prij ? ' · ' + hhmm(d.prij) : ''} · ${d.d >= 1000 ? (d.d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d.d / 10) * 10 + ' m'}` : '🏁 Konečná';
-    if (dalsiEl.dataset.t !== txt) { dalsiEl.innerHTML = `<small>Příští zastávka</small>${txt}`; dalsiEl.dataset.t = txt; }
+    const d = J.dalsi, vzdal = d ? (d.d >= 1000 ? (d.d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d.d / 10) * 10 + ' m') : '';
+    const txt = d ? `<small>Příští zastávka${d.prij ? ' · ' + hhmm(d.prij) : ''} · ${vzdal}</small>${esc(jmeno(d.n))}` : '<small>Konečná</small>🏁 Všichni vystupují';
+    if (dalsiEl.dataset.t !== txt) { dalsiEl.innerHTML = txt; dalsiEl.dataset.t = txt; }
   }
 
   function kresliPrazdno() {
