@@ -154,3 +154,4 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .qr-sdileni{background:#fff;border:2px solid var(--hneda);border-radius:14px;padding:10px;width:min(240px,70vw);margin:8px auto}
 .qr-sdileni svg{display:block;width:100%;height:auto}
 .mala.sdilim{background:#eaf3e2;border-color:#3b6d11;color:#2f5d14}
+.led-tabule{background:#2b2b2b;color:#ffd84d;font:800 16px/1.2 Nunito,system-ui;border-radius:8px;padding:8px 10px;margin:4px 0 8px;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

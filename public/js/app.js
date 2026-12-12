@@ -33,6 +33,7 @@ const venku = vytvorVenku({ mapa, svet, ui });
 const hra = vytvorHru({ mapa, svet, ui, venku });
 
 function prepni(z) {
+  if (jizda) konecJizdy();
   if (zalozka === 'hra' && z !== 'hra') hra.ukonci();
   zalozka = z;
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.z === z ? 'page' : 'false'));
@@ -50,6 +51,7 @@ const odznak = (l, d) => `<span class="linka ${d}">${esc(l)}</span>`;
 const zpTxt = z => z == null ? '<span class="sede">bez údaje o zpoždění</span>' : z >= 1 ? `<span class="pozde">+${z} min</span>` : '<span class="vcas">včas</span>';
 
 function tapMapa(hit) {
+  if (jizda) { if (!hit) return; konecJizdy(); }
   aktTrasa = null;
   if (!hit) { mapa.vybrano = null; mapa.trasy = []; ui.zavri(); return; }
   if (hit.typ === 'v') { mapa.vybrano = { v: hit.v }; infoVozidlo(hit.v, hit.q); }
@@ -68,11 +70,67 @@ function infoVozidlo(v, q) {
   if (provoz.ukazka) { ui.otevri(`<h2>${odznak(v.linka, v.druh)} ${DRUH[v.druh]}</h2><p class="pozn">Ukázkové vozidlo – živá data se nenačetla.</p>`); return; }
   const nazev = v.nazev && v.nazev !== v.linka && !/^MHD/i.test(v.nazev) ? v.nazev : '';
   ui.otevri(`<h2>${odznak(v.linka, v.druh)} ${DRUH[v.druh]} ${esc(nazev)}</h2><div id="voz-stav">${stavVozidla(q)}</div>
-    <div id="trasa-spoje"><p class="pozn">Načítám celou trasu…</p></div>${pojem('zpozdeni')}`);
+    <button class="hlavni" data-a="svezt">🎟️ Svézt se</button>
+    <div id="trasa-spoje"><p class="pozn">Načítám celou trasu…</p></div>${pojem('zpozdeni')}`, el => el.querySelector('[data-a=svezt]').onclick = () => svezt(v));
   ui.oznac('vozidlo-' + v.id);
   panel.classList.add('nizky'); // nižší panel, aby byla nad ním vidět trasa, kudy spoj pojede
   trasaSpoje(v.id, $('trasa-spoje'), null, v.id);
 }
+/* ---------- „Svézt se“: virtuální jízda skutečným spojem – mapa jede s vozidlem, hlásí zastávky ---------- */
+let jizda = null;
+function rekniNahlas(t) {
+  if (!U.data().nastaveni.hlas || !('speechSynthesis' in window)) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'cs-CZ'; speechSynthesis.speak(u); } catch { /* bez hlasu */ }
+}
+async function svezt(v) {
+  if (venku.bezi()) { ui.hlaska('Teď jedeš naostro ve hře venku.'); return; }
+  let t; try { t = await api.spoj(v.id); } catch (e) { ui.hlaska(e.message); return; }
+  const P = svet.proj;
+  jizda = { v, t, zs: t.zastavky.map(z => ({ ...z, x: P.x(z.lon), y: P.y(z.lat) })), dalsi: '', pauza: 0, timer: null };
+  mapa.vybrano = { v }; mapa.sledovany = x => x.id === v.id;
+  mapa.cam.s = Math.max(mapa.cam.s, 0.35);
+  // kamera jede s vozidlem; když hráč s mapou pohne, chvíli počká
+  mapa.onFrame = () => {
+    if (!jizda || Date.now() < jizda.pauza) return;
+    const q = mapa.polohy.find(x => x.v.id === v.id); if (!q) return;
+    const posun = (ui.vyska() - 70) / 2 / mapa.cam.s;
+    mapa.cam.x += (q.x - mapa.cam.x) * 0.12; mapa.cam.y += (q.y + posun - mapa.cam.y) * 0.12;
+  };
+  rekniNahlas(`Vítej na palubě. ${DRUH[v.druh]} ${v.linka}, směr ${jmeno(t.smer)}.`);
+  vykresliJizdu(true);
+  jizda.timer = setInterval(() => vykresliJizdu(false), 2000);
+}
+$('mapa').addEventListener('pointerdown', () => { if (jizda) jizda.pauza = Date.now() + 8000; });
+function vykresliJizdu(prvni) {
+  if (!jizda) return;
+  const { v, t, zs } = jizda, q = mapa.polohy.find(x => x.v.id === v.id) || provoz.polohy(Date.now()).find(x => x.v.id === v.id);
+  if (!q) { if (!prvni) { rekniNahlas('Konečná zastávka. Prosíme, vystupte.'); ui.otevri(`<h2>Konečná 🏁</h2><p class="smer">${odznak(v.linka, v.druh)} dojel do konečné. Díky za svezení!</p>`); konecJizdy(true); } return; }
+  const u = q.usek, dalsi = q.stoji ? (q.dalsi ? q.dalsi.do : null) : u?.do;
+  const iD = dalsi ? zs.findIndex(z => z.n === dalsi) : -1;
+  if (dalsi && dalsi !== jizda.dalsi) { jizda.dalsi = dalsi; if (!prvni) rekniNahlas(`Příští zastávka: ${jmeno(dalsi)}.`); }
+  const za = u && !q.stoji ? Math.max(0, Math.round((u.prij - Date.now()) / 60_000)) : null;
+  // za oknem: obce a místa v okolí vozidla
+  const okno = svet.obce.map(o => ({ o, d: Math.hypot(o.x - q.x, o.y - q.y) })).filter(x => x.d < 2500).sort((a, b) => a.d - b.d).slice(0, 3).map(x => x.o.n);
+  const dalsiZs = iD >= 0 ? zs.slice(iD, iD + 6) : [];
+  const h = `<div class="led-tabule">${esc(v.linka)} ▸ ${esc(jmeno(t.smer))}</div>
+    <p class="smer">${q.stoji ? `Stojíme v zastávce <b>${esc(jmeno(u.do))}</b>` : `Příští zastávka: <b>${esc(jmeno(dalsi || ''))}</b>${za != null ? ` · za ${za || '<1'} min` : ''}`}${u && u.zp ? ` · <span class="pozde">+${u.zp} min</span>` : ''}</p>
+    ${okno.length ? `<p class="pozn">Za oknem: ${okno.map(n => esc(n)).join(' · ')}</p>` : ''}
+    ${dalsiZs.length ? `<ol class="zastavky-jizda">${dalsiZs.map((z, i) => `<li class="${i === 0 ? 'ted' : ''}">${esc(jmeno(z.n))}<small>${z.prij ? hhmm(z.prij) : ''}</small></li>`).join('')}</ol>` : ''}
+    <button class="druhe" data-a="vystoupit">Vystoupit</button>`;
+  if (prvni || ui.aktualni() !== 'jizda') {
+    ui.otevri(`<h2>🎟️ Jedeš ${odznak(v.linka, v.druh)}</h2><div id="jizda-obsah">${h}</div>`);
+    ui.oznac('jizda'); panel.classList.add('nizky');
+  } else { const o = $('jizda-obsah'); if (o && o.dataset.h !== h) { o.innerHTML = h; o.dataset.h = h; } }
+}
+function konecJizdy(nechatPanel) {
+  if (!jizda) return;
+  clearInterval(jizda.timer); jizda = null;
+  mapa.onFrame = null; mapa.sledovany = null; mapa.vybrano = null; mapa.trasy = []; aktTrasa = null;
+  if (!nechatPanel) panel.classList.remove('nizky');
+}
+$('zavrit').addEventListener('click', () => konecJizdy());
+obsah.addEventListener('click', e => { if (jizda && e.target.closest('[data-a=vystoupit]')) { rekniNahlas('Vystupuješ. Hezký den!'); konecJizdy(); ui.zavri(); } });
+
 // otevřený panel vozidla se obnovuje podle aktuální polohy (jinak by „další zastávka“ zastarala)
 setInterval(() => {
   const v = mapa.vybrano && mapa.vybrano.v;
