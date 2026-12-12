@@ -43,7 +43,7 @@ jobs:
           : > $GITHUB_WORKSPACE/scripts/okres-posledni-beh.log
           mkdir -p /tmp/osm && cd /tmp/osm
           {
-            curl -fsSL --retry 3 -o cz.pbf https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
+            curl -fsSL --retry 6 --retry-all-errors --retry-delay 20 --connect-timeout 30 -o cz.pbf https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
             ls -la cz.pbf
             osmium getid -r -t cz.pbf $OKRES_RELACE -o hranice.pbf
             osmium export hranice.pbf --geometry-types=polygon -o hranice.geojson
@@ -63,7 +63,8 @@ jobs:
         run: |
           git config user.name "emhadecko-data"
           git config user.email "actions@users.noreply.github.com"
-          git add scripts/okres-posledni-beh.log scripts/koridor-trasa.json
+          git add scripts/okres-posledni-beh.log
+          git add scripts/koridor-trasa.json 2>/dev/null || true
           git add public/data/okres || true
           if git diff --cached --quiet; then echo "Beze změn."; exit 0; fi
           git commit -m "Mapová data okresů: aktualizace z OpenStreetMap"
