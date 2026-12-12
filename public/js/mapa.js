@@ -91,6 +91,12 @@ export function vytvorMapu(cv, svet, provoz) {
   function frame(t) {
     requestAnimationFrame(frame);
     if (M.pauza) return;
+    // velikost plátna hlídat i mimo událost resize (telefon může stránku rozvrhnout až později, např. při otevření na pozadí)
+    if (cv.clientWidth !== W || cv.clientHeight !== H) {
+      const prazdne = !W || !H; resize();
+      if (prazdne && W && H && svet.proj) M.fit(); else clamp();
+    }
+    if (!W || !H) return;
     const hybe = anim || ptr.size > 0 || performance.now() - pohyb < 180;
     // v klidu stačí ~20 snímků za sekundu (vozidla jezdí pomalu), při posouvání plná rychlost
     if (!hybe && t - posledni < 48) return;
@@ -306,6 +312,8 @@ export function vytvorMapu(cv, svet, provoz) {
   }
 
   addEventListener('resize', () => { resize(); clamp(); });
+  addEventListener('pageshow', () => { resize(); clamp(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { resize(); clamp(); } });
   resize();
   M.start = () => { M.fit(); requestAnimationFrame(frame); };
   return M;
