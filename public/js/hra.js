@@ -39,6 +39,7 @@ export function vytvorHru({ mapa, svet, ui, venku }) {
     h += vlastni.length ? `<div class="ukoly">${vlastni.map(u => `<button class="ukol" data-ukol="${u.id}"><b>${esc(u.nazev)}</b><span class="hv">${'★'.repeat(hv[u.id] || 0)}</span></button>`).join('')}</div>`
       : `<p class="pozn">Přidej si v záložce <b>Já</b> aspoň dvě svá místa (domov, babička, škola…) a budeš tu mít cesty mezi nimi.</p>`;
     ui.otevri(h, el => el.querySelectorAll('[data-ukol]').forEach(b => b.onclick = () => zacni([...UKOLY, ...vlastni].find(u => u.id === b.dataset.ukol))));
+    ui.naStranku();
     vycisti();
   }
 

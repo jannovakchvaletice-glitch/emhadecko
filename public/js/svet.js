@@ -21,6 +21,9 @@ export class Svet {
     const b = this.meta.bbox;
     this.proj = new Proj((b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
     this.bounds = { x0: this.proj.x(b[1]), x1: this.proj.x(b[3]), y0: this.proj.y(b[2]), y1: this.proj.y(b[0]) };
+    // úvodní pohled a „celá mapa“: hlavní území (okresy Kutná Hora a Kolín s Chvaleticemi), ne celý pás k Roztokám u Jilemnice
+    const j = [Math.max(b[0], 49.70), Math.max(b[1], 14.74), Math.min(b[2], 50.17), Math.min(b[3], 15.58)];
+    this.jadro = { x0: this.proj.x(j[1]), x1: this.proj.x(j[3]), y0: this.proj.y(j[2]), y1: this.proj.y(j[0]) };
     this.overview = this.build(ov.l);
     this.lines = this.rawLines(ov.l); // pro ukázkový provoz
     const P = this.proj;
@@ -77,7 +80,7 @@ export class Svet {
       if (t) { t.used = performance.now(); have.push(t); continue; }
       if (this.loading.has(k) || this.loading.size > 6) continue;
       this.loading.add(k);
-      getJson(this.base + 't/' + k + '.json').then(j => { this.tiles.set(k, { p: this.build(j.l), used: performance.now() }); this.trim(); this.onChange(); })
+      getJson(this.base + 't/' + k + '.json?v=' + encodeURIComponent(this.meta.vytvoreno || this.meta.v || '')).then(j => { this.tiles.set(k, { p: this.build(j.l), used: performance.now() }); this.trim(); this.onChange(); })
         .catch(() => {}).finally(() => this.loading.delete(k));
     }
     return have;

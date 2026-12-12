@@ -21,8 +21,10 @@ const mapa = vytvorMapu($('mapa'), svet, provoz);
 const panel = $('panel'), obsah = $('obsah');
 let znacka = '', zalozka = 'mapa';
 const ui = {
-  otevri(html, po) { panel.classList.remove('nizky'); obsah.innerHTML = html; panel.hidden = false; panel.scrollTop = 0; znacka = ''; if (po) po(obsah); },
-  zavri() { panel.hidden = true; znacka = ''; },
+  otevri(html, po) { panel.classList.remove('nizky', 'stranka'); document.body.classList.remove('na-strance'); obsah.innerHTML = html; panel.hidden = false; panel.scrollTop = 0; znacka = ''; if (po) po(obsah); },
+  // celostránkové zobrazení pro obrazovky, kde mapa není potřeba (Hrát – seznam úkolů, Já)
+  naStranku() { panel.classList.add('stranka'); document.body.classList.add('na-strance'); },
+  zavri() { panel.hidden = true; panel.classList.remove('stranka'); document.body.classList.remove('na-strance'); znacka = ''; },
   vyska: () => (panel.hidden ? 0 : panel.getBoundingClientRect().height) + 70,
   hlaska(t) { const h = $('hlaska'); h.textContent = t; h.hidden = false; clearTimeout(h._t); h._t = setTimeout(() => { h.hidden = true; }, 3500); },
   aktualni: () => znacka, oznac: z => { znacka = z; },
@@ -125,7 +127,7 @@ function vykresliJizdu(prvni) {
   const okno = svet.obce.map(o => ({ o, d: Math.hypot(o.x - q.x, o.y - q.y) })).filter(x => x.d < 2500).sort((a, b) => a.d - b.d).slice(0, 3).map(x => x.o.n);
   const dalsiZs = iD >= 0 ? zs.slice(iD, iD + 6) : [];
   const ps = kabina.stav();
-  const prepinac = `<div class="prepinac"><button data-p="mapa" class="${jizda.pohled === 'mapa' ? 'vybrano' : ''}">🗺️ Mapa</button><button data-p="kabina" class="${jizda.pohled === 'kabina' ? 'vybrano' : ''}">${v.druh === 'vlak' ? '🚆' : '🚌'} Z kabiny</button></div>`;
+  const prepinac = `<div class="pohled-prepinac"><button data-p="mapa" class="${jizda.pohled === 'mapa' ? 'vybrano' : ''}">🗺️ Mapa</button><button data-p="kabina" class="${jizda.pohled === 'kabina' ? 'vybrano' : ''}">${v.druh === 'vlak' ? '🚆' : '🚌'} Z kabiny</button></div>`;
   const kroky = jizda.rezim === 'ridit' ? `<ol class="kroky-ridice">${KROKY.slice(1).map((k, i) => `<li class="${ps && ps.krok === i + 1 ? 'ted' : ''}">${k}</li>`).join('')}</ol><p class="pozn">Pokyny podle skutečné polohy a jízdního řádu – ne na sekundu přesně.</p>` : '';
   const h = `${prepinac}<div class="led-tabule">${esc(v.linka)} ▸ ${esc(jmeno(t.smer))}</div>${kroky}
     <p class="smer">${q.stoji ? `Stojíme v zastávce <b>${esc(jmeno(u.do))}</b>` : `Příští zastávka: <b>${esc(jmeno(dalsi || ''))}</b>${za != null ? ` · za ${za || '<1'} min` : ''}`}${u && u.zp ? ` · <span class="pozde">+${u.zp} min</span>` : ''}</p>
@@ -231,13 +233,13 @@ function infoMisto(p) {
 }
 
 async function tabule(z) {
-  ui.otevri(`<h2>${esc(jmeno(z.n))}</h2><p class="smer">Jízdní řád – odjezdy</p><p class="pozn">Načítám…</p>`);
+  ui.otevri(`<h2>${esc(jmeno(z.n))}</h2><p class="smer">Odjezdy</p><p class="pozn">Načítám…</p>`);
   try {
     const j = await api.odjezdy(z);
     if (!mapa.vybrano || mapa.vybrano.z !== z) return;
     const rows = j.odjezdy.map((o, i) => `<tr data-i="${i}" class="klik"><td>${odznak(o.linka, o.druh)}</td><td class="sm">${esc(jmeno(o.smer))}${o.nastupiste ? `<small>nástupiště ${esc(o.nastupiste)}</small>` : ''}</td>
-      <td class="cas">${hhmm(o.plan)}${o.zpozdeni ? `<small class="pozde">+${o.zpozdeni}</small>` : ''}</td><td class="za">${zaMin(o.cas)}</td></tr>`).join('');
-    ui.otevri(`<h2>${esc(jmeno(z.n))}</h2><p class="smer">Jízdní řád – odjezdy · ${hhmm(j.t)} · klepni na spoj pro celou trasu</p>
+      <td class="cas">${hhmm(o.plan)}${o.zpozdeni ? `<small class="pozde">+${o.zpozdeni}</small>` : ''}<small class="za">${zaMin(o.cas)}</small></td></tr>`).join('');
+    ui.otevri(`<h2>${esc(jmeno(z.n))}</h2><p class="smer">Odjezdy v ${hhmm(j.t)} · klepni na spoj</p>
       ${rows ? `<table class="tab"><tbody>${rows}</tbody></table>` : '<p class="pozn">V nejbližší době odsud nic nejede.</p>'}
       ${pojem('nastupiste')}`, el => el.querySelectorAll('tr[data-i]').forEach(r => r.onclick = () => {
       const o = j.odjezdy[+r.dataset.i];
@@ -314,6 +316,7 @@ function ja() {
       e2.querySelector('[data-a=ne]').onclick = ja;
     });
   });
+  ui.naStranku();
 }
 
 /* ---------- ovládání mapy a stav ---------- */

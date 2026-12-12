@@ -37,7 +37,7 @@ export function vytvorMapu(cv, svet, provoz) {
     cam.x = Math.max(b.x0, Math.min(b.x1, cam.x)); cam.y = Math.max(b.y0, Math.min(b.y1, cam.y));
   }
   M.fit = () => {
-    const b = svet.bounds; anim = null; cam.x = (b.x0 + b.x1) / 2; cam.y = (b.y0 + b.y1) / 2;
+    const b = svet.jadro || svet.bounds; anim = null; cam.x = (b.x0 + b.x1) / 2; cam.y = (b.y0 + b.y1) / 2;
     cam.s = Math.min(W / (b.x1 - b.x0), H / (b.y1 - b.y0)) * 0.95; clamp();
   };
   // plynulý přesun na bod / výřez; dole může být panel, proto lze posunout střed nahoru

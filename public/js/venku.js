@@ -154,7 +154,7 @@ export function vytvorVenku({ mapa, svet, ui }) {
       ${mista.length ? `<div class="volby">${mista.map((m, i) => `<button data-m="${i}"><span class="emoji">${esc(m.ikona)}</span><b>${esc(m.nazev)}</b><small>moje místo</small></button>`).join('')}</div>` : ''}
       <label class="hledat">Najít místo nebo zastávku <input id="hledat" type="search" placeholder="např. Kino, Čáslav, nádraží…" autocomplete="off"></label>
       <div class="volby" id="nalez"></div>
-      <p class="pozn">Tvoje poloha zůstává jen v telefonu. Na server se posílá jen zastávka a cíl.</p>`, el => {
+      <p class="pozn">Tvoje přesná poloha zůstává jen v telefonu.</p>`, el => {
       const hc = el.querySelector('[data-cil=hra]'); if (hc) hc.onclick = () => planuj(cil);
       el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const m = mista[+b.dataset.m]; planuj({ ...bodXY(m.lat, m.lon), n: m.nazev, vlastni: true }); });
       const inp = el.querySelector('#hledat'), out = el.querySelector('#nalez');

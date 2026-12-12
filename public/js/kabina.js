@@ -80,9 +80,10 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
 
   function vytvor() {
     obal = document.createElement('div'); obal.id = 'kabina';
-    obal.innerHTML = `<canvas aria-label="Pohled z kabiny"></canvas><div class="kabina-pokyn" hidden></div>
-      <div class="kabina-radek"><div class="kabina-dalsi"></div><div class="kabina-ovl"><button data-k="mapa" aria-label="Zpět na mapu">🗺️</button><button data-k="konec">Vystoupit</button></div></div>
-      <p class="kabina-pozn">Jede samo podle skutečné polohy a jízdního řádu.</p>`;
+    obal.innerHTML = `<canvas aria-label="Pohled z kabiny"></canvas>
+      <div class="kabina-horni"><div class="kabina-pokyn" hidden></div>
+        <div class="kabina-radek"><div class="kabina-dalsi"></div><div class="kabina-ovl"><button data-k="mapa" aria-label="Zpět na mapu">🗺️</button><button data-k="konec">Vystoupit</button></div></div>
+        <p class="kabina-pozn">Jede samo podle skutečné polohy a jízdního řádu.</p></div>`;
     document.body.appendChild(obal);
     cv = obal.querySelector('canvas'); ctx = cv.getContext('2d'); pokynEl = obal.querySelector('.kabina-pokyn'); dalsiEl = obal.querySelector('.kabina-dalsi');
     obal.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; if (b.dataset.k === 'mapa' && akce.mapa) akce.mapa(); if (b.dataset.k === 'konec' && akce.konec) akce.konec(); });
@@ -283,7 +284,11 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
       ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.max(9, Math.round(R * 0.18))}px Nunito, system-ui`; ctx.fillText(stoji ? 'BRZDA' : 'JÍZDA', vx, cy + R * 0.95);
     }
     // blinkry (autobus) / návěstidlo (vlak)
-    const doprava = !vlak && (p.krok === 1 || p.ikona === '⚠️'), doleva = !vlak && p.krok === 4;
+    // blinkr jen krátce jako ve skutečnosti: vpravo posledních ~120 m před zastavením, vlevo ~6 s po rozjezdu
+    if (J.stalo && !stoji) J.rozjezd = Date.now();
+    J.stalo = stoji;
+    const doZast = J.dalsi ? J.dalsi.d : Infinity;
+    const doprava = !vlak && !stoji && doZast <= 120, doleva = !vlak && !stoji && J.rozjezd && Date.now() - J.rozjezd < 6000;
     const sip = (x, y, smer, svit) => { ctx.fillStyle = svit ? '#4aff6a' : '#5d4a3a'; ctx.beginPath(); ctx.moveTo(x + smer * 11, y); ctx.lineTo(x - smer * 3, y - 9); ctx.lineTo(x - smer * 3, y - 4); ctx.lineTo(x - smer * 11, y - 4); ctx.lineTo(x - smer * 11, y + 4); ctx.lineTo(x - smer * 3, y + 4); ctx.lineTo(x - smer * 3, y + 9); ctx.closePath(); ctx.fill(); };
     if (!vlak) { sip(vx - R * 1.45, py + 26, -1, doleva && blik); sip(vx + R * 1.45, py + 26, 1, doprava && blik); }
     else {
