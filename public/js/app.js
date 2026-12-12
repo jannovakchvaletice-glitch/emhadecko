@@ -9,7 +9,7 @@ import * as U from './ulozeni.js';
 import { POI, C } from './styl.js';
 import { POJMY, pojem } from './pojmy.js';
 import { pruvodceJizdenkou } from './jizdenky.js';
-import { vytvorKabinu, KROKY } from './kabina.js';
+import { vytvorKabinu, KROKY, slovne } from './kabina.js';
 import { decode } from './geo.js';
 import { esc, jmeno, hhmm } from './cesta.js';
 
@@ -82,7 +82,7 @@ function infoVozidlo(v, q) {
 /* ---------- „Svézt se“: virtuální jízda skutečným spojem – mapa jede s vozidlem, hlásí zastávky ---------- */
 let jizda = null;
 // pohled z kabiny; v režimu Řídit hlásí pokyny řidiče nahlas
-const kabina = vytvorKabinu({ svet, provoz, onPokyn: p => { if (jizda && jizda.rezim === 'ridit') rekniNahlas(`${p.text}. ${p.detail}`); } });
+const kabina = vytvorKabinu({ svet, provoz, onPokyn: p => { if (jizda && jizda.rezim === 'ridit') rekniNahlas(slovne(p.rec)); } });
 // ovládání přímo v kabině: zpět na mapu, vystoupit (panel s jízdním řádem je v kabině schovaný)
 const akceKabiny = {
   mapa: () => { if (!jizda) return; jizda.pohled = 'mapa'; kabina.stop(); mapa.pauza = false; vykresliJizdu(true); },
@@ -91,7 +91,7 @@ const akceKabiny = {
 function doKabiny() { if (!jizda) return; jizda.pohled = 'kabina'; ui.zavri(); mapa.pauza = true; kabina.start(jizda.v, jizda.t, jizda.rezim === 'ridit', akceKabiny); }
 function rekniNahlas(t) {
   if (!U.data().nastaveni.hlas || !('speechSynthesis' in window)) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'cs-CZ'; speechSynthesis.speak(u); } catch { /* bez hlasu */ }
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(slovne(t)); u.lang = 'cs-CZ'; speechSynthesis.speak(u); } catch { /* bez hlasu */ }
 }
 async function svezt(v, rezim = 'svezt') {
   if (venku.bezi()) { ui.hlaska('Teď jedeš naostro ve hře venku.'); return; }
@@ -109,7 +109,7 @@ async function svezt(v, rezim = 'svezt') {
   };
   { const q = mapa.polohy.find(x => x.v.id === v.id) || provoz.polohy(Date.now()).find(x => x.v.id === v.id);
     if (q) { mapa.cam.x = q.x; mapa.cam.y = q.y + (ui.vyska() - 70) / 2 / mapa.cam.s; } }   // hned k vozidlu, pak plynule s ním
-  rekniNahlas(rezim === 'ridit' ? `Řídíš ${DRUH[v.druh]} ${v.linka}, směr ${jmeno(t.smer)}. Sleduj pokyny.` : `Vítej na palubě. ${DRUH[v.druh]} ${v.linka}, směr ${jmeno(t.smer)}.`);
+  rekniNahlas(rezim === 'ridit' ? `Jsi v kabině. ${DRUH[v.druh]} ${v.linka}, směr ${jmeno(t.smer)}. Sleduj, co dělá ${v.druh === 'vlak' ? 'strojvedoucí' : 'řidič'}.` : `Vítej na palubě. ${DRUH[v.druh]} ${v.linka}, směr ${jmeno(t.smer)}.`);
   if (jizda.pohled === 'kabina') doKabiny(); else vykresliJizdu(true);
   jizda.timer = setInterval(() => vykresliJizdu(false), 2000);
 }

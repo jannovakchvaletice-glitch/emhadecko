@@ -4,7 +4,7 @@
 import { decode } from './geo.js';
 import { jmeno, hhmm, esc } from './cesta.js';
 
-const KROKY = ['Jízda', 'Zastavit', 'Otevřít dveře', 'Zavřít dveře', 'Odjet'];
+const KROKY = ['Jízda', 'Zastavení', 'Otevření dveří', 'Zavření dveří', 'Odjezd'];
 export { KROKY };
 
 // trasa spoje ve světových metrech, kumulativní délka a poloha zastávek na trase
@@ -54,22 +54,33 @@ export function polohaNaTrase(T, x, y, kolem = -1) {
 }
 
 // pokyn řidiče podle polohy na trase a času (čistá funkce – testovatelná)
-export function pokynRidice({ vlak, s, stoji, prij, odj, zs, delka, now }) {
+// Vozidlo jede samo, proto pokyny popisují, co řidič dělá (nic se neklikání).
+// faze = co se hlásí nahlas: hlásí se jen při změně fáze, ne při každé změně vzdálenosti.
+// rychl = rychlost v m/s; u rychlého vlaku se zastávka ohlásí dřív.
+export const slovne = t => String(t).replace(/(\d+(?:,\d+)?)\s?km\b/g, '$1 kilometru').replace(/(\d+)\s?m\b/g, (_, n) => `${n} ${+n === 1 ? 'metr' : +n < 5 ? 'metry' : 'metrů'}`);
+export function pokynRidice({ vlak, s, stoji, prij, odj, zs, delka, now, rychl = 0 }) {
   const dalsi = zs.find(z => z.s > s + 3), posledni = [...zs].reverse().find(z => z.s <= s + 3);
   const naKonecne = delka - s < 40 || (!dalsi && delka - s < 60);
-  if (naKonecne) return { krok: 1, ikona: '🏁', text: 'Konečná', detail: 'Všichni cestující vystupují.' };
+  const p = (faze, krok, ikona, text, detail, rec) => ({ faze, krok, ikona, text, detail, rec: rec === undefined ? `${text}. ${detail}` : rec });
+  if (naKonecne) return p('konec', 1, '🏁', 'Konečná', 'Všichni cestující vystupují.');
   if (stoji) {
     const tA = prij || now, tD = odj || tA + 30_000, dwell = Math.max(10_000, tD - tA);
     const jmenoZ = posledni ? jmeno(posledni.n) : 'zastávka';
-    if (now - tA < dwell * 0.3) return { krok: 2, ikona: '🚪', text: vlak ? 'Uvolni dveře' : 'Otevři dveře', detail: vlak ? `${jmenoZ} – cestující otevírají dveře tlačítkem.` : `${jmenoZ} – nejdřív nech lidi vystoupit.` };
-    if (tD - now < Math.max(8_000, dwell * 0.25)) return { krok: 3, ikona: '🚪', text: 'Zavři dveře', detail: vlak ? 'Čekej na pokyn výpravčího k odjezdu.' : 'Zkontroluj, že nikdo nestojí ve dveřích.' };
-    return { krok: 2, ikona: '👥', text: 'Nástup a výstup', detail: vlak ? 'Cestující nastupují. Odjezd podle jízdního řádu.' : 'Cestující nastupují a ukazují jízdenky.' };
+    const zast = 'stoji:' + (posledni ? posledni.s : '');
+    if (now - tA < dwell * 0.3) return p(zast + ':dvere', 2, '🚪', 'Dveře se otevírají', vlak ? `${jmenoZ} – cestující si otevírají dveře tlačítkem.` : `${jmenoZ} – nejdřív vystupují, pak nastupují.`);
+    if (tD - now < Math.max(8_000, dwell * 0.25)) return p(zast + ':zavrit', 3, '🚪', 'Dveře se zavírají', vlak ? 'Výpravčí dává pokyn k odjezdu.' : 'Řidič kontroluje, že nikdo nestojí ve dveřích.');
+    return p(zast + ':dvere', 2, '👥', 'Nástup a výstup', vlak ? 'Cestující nastupují. Odjezd podle jízdního řádu.' : 'Cestující nastupují a ukazují jízdenky.', '');
   }
-  if (posledni && s - posledni.s < 90 && s > 5) return { krok: 4, ikona: vlak ? '🟢' : '↩️', text: 'Odjezd', detail: vlak ? 'Návěstidlo ukazuje volno – rozjeď se.' : 'Dej blinkr vlevo, rozhlédni se a odjeď od zastávky.' };
+  if (posledni && s - posledni.s < 90 && s > 5) return p('odjezd:' + posledni.s, 4, vlak ? '🟢' : '↩️', 'Odjezd', vlak ? 'Návěstidlo ukazuje volno, vlak se rozjíždí.' : 'Řidič dává blinkr vlevo, rozhlédne se a odjíždí.', '');
   const d = dalsi ? dalsi.s - s : Infinity;
-  if (dalsi && d <= 150) return { krok: 1, ikona: '🛑', text: `Zastav: ${jmeno(dalsi.n)}`, detail: vlak ? 'Zastav u nástupiště.' : 'Zastav těsně u obrubníku zastávky.' };
-  if (dalsi && d <= 450) return { krok: 0, ikona: '⚠️', text: `Za ${Math.round(d / 50) * 50} m zastávka`, detail: vlak ? `${jmeno(dalsi.n)} – začni brzdit.` : `${jmeno(dalsi.n)} – zpomal a zapni blinkr vpravo.` };
-  return { krok: 0, ikona: vlak ? '🚦' : '➡️', text: vlak ? 'Návěstidlo: volno' : 'Jeď po trase', detail: dalsi ? `Příští zastávka ${jmeno(dalsi.n)} za ${d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 10) * 10 + ' m'}.` : 'Jeď podle jízdního řádu.' };
+  // brzdná vzdálenost podle rychlosti: ohlášení ~30 s předem, zastavení ~10 s předem
+  const pred = Math.max(vlak ? 500 : 400, rychl * 30), zast = Math.max(150, rychl * 10);
+  if (dalsi && d <= zast) return p('zastav:' + dalsi.s, 1, '🛑', `Zastavujeme: ${jmeno(dalsi.n)}`, vlak ? 'Vlak zastavuje u nástupiště.' : 'Autobus zastavuje těsně u obrubníku.', `Zastávka ${jmeno(dalsi.n)}.`);
+  if (dalsi && d <= pred) {
+    const km = d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 50) * 50 + ' m';
+    return p('blizi:' + dalsi.s, 0, '⚠️', `Za ${km} zastávka`, vlak ? `${jmeno(dalsi.n)} – vlak začíná brzdit.` : `${jmeno(dalsi.n)} – řidič zpomaluje a dává blinkr vpravo.`, `Příští zastávka ${jmeno(dalsi.n)}.`);
+  }
+  return p('jizda', 0, vlak ? '🚦' : '➡️', vlak ? 'Návěstidlo: volno' : 'Jedeme po trase', dalsi ? `Příští zastávka ${jmeno(dalsi.n)} za ${d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 10) * 10 + ' m'}.` : 'Jede se podle jízdního řádu.', '');
 }
 
 // deterministická „náhoda“ pro stromy a domy podél trati (stejné místo = stejný strom)
@@ -122,8 +133,11 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
       J.q = q;
     }
     if (J.s == null) { kresliPrazdno(); return; }
-    const p = pokynRidice({ vlak: J.vlak, s: J.s, stoji: !!(J.q && J.q.stoji), prij: J.q && J.q.usek && J.q.usek.prij, odj: J.q && J.q.dalsi && J.q.dalsi.odj, zs: J.T.zs, delka: J.T.delka, now });
-    if (!J.pokyn || J.pokyn.text !== p.text) { J.pokyn = p; if (J.ridit) { pokynEl.innerHTML = `<span class="ik">${p.ikona}</span><div><b>${esc(p.text)}</b><small>${esc(p.detail)}</small></div>`; if (onPokyn) onPokyn(p); } }
+    const p = pokynRidice({ vlak: J.vlak, s: J.s, stoji: !!(J.q && J.q.stoji), prij: J.q && J.q.usek && J.q.usek.prij, odj: J.q && J.q.dalsi && J.q.dalsi.odj, zs: J.T.zs, delka: J.T.delka, now, rychl: J.rychl });
+    if (!J.pokyn || J.pokyn.text !== p.text || J.pokyn.detail !== p.detail) {
+      const novaFaze = !J.pokyn || J.pokyn.faze !== p.faze; J.pokyn = p;
+      if (J.ridit) { pokynEl.innerHTML = `<span class="ik">${p.ikona}</span><div><b>${esc(p.text)}</b><small>${esc(p.detail)}</small></div>`; if (novaFaze && p.rec && onPokyn) onPokyn(p); }
+    }
     kresli();
     const d = J.dalsi, vzdal = d ? (d.d >= 1000 ? (d.d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d.d / 10) * 10 + ' m') : '';
     const txt = d ? `<small>Příští zastávka${d.prij ? ' · ' + hhmm(d.prij) : ''} · ${vzdal}</small>${esc(jmeno(d.n))}` : '<small>Konečná</small>🏁 Všichni vystupují';
