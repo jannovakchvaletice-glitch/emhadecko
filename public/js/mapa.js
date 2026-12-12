@@ -11,6 +11,10 @@ export function vytvorMapu(cv, svet, provoz) {
   let W = 0, H = 0, dpr = 1, pat = patterns(bctx), baseKey = '', ver = 0, anim = null;
   // podklad se kreslí s okrajem navíc; při posunu/zoomu prstem se jen posune hotový obrázek a celý se překreslí, až se mapa zastaví
   let OKRAJ = 0, bc = null, pohyb = 0, posledni = 0;
+  // když telefon (málo paměti, mnoho otevřených karet) zahodí obsah plátna, po obnovení vše nakreslit znovu
+  const obnov = () => { pat = patterns(bctx); baseKey = ''; bc = null; };
+  for (const c of [cv, base]) { c.addEventListener('contextrestored', obnov); c.addEventListener('contextlost', e => e.preventDefault()); }
+  let chybaPodkladu = 0;
   const hitList = [];
   const M = {
     cam, filtr, svet, provoz,
@@ -30,7 +34,7 @@ export function vytvorMapu(cv, svet, provoz) {
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    OKRAJ = Math.round(Math.max(W, H) * 0.25); baseKey = '';
+    OKRAJ = Math.round(Math.max(W, H) * 0.2); baseKey = '';
   }
   const view = () => ({ x0: cam.x - W / 2 / cam.s, x1: cam.x + W / 2 / cam.s, y0: cam.y - H / 2 / cam.s, y1: cam.y + H / 2 / cam.s });
   const toScreen = (x, y) => [(x - cam.x) * cam.s + W / 2, (y - cam.y) * cam.s + H / 2];
@@ -105,7 +109,11 @@ export function vytvorMapu(cv, svet, provoz) {
       else {
         const k = bc ? cam.s / bc.s : 0, dx = bc ? Math.abs(bc.x - cam.x) * cam.s : 1e9, dy = bc ? Math.abs(bc.y - cam.y) * cam.s : 1e9;
         if (hybe && bc && k > 0.7 && k < 1.45 && dx < OKRAJ * 0.9 && dy < OKRAJ * 0.9) podkladPosunuty();
-        else { podklad(); baseKey = key; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(base, -OKRAJ * dpr, -OKRAJ * dpr); }
+        else {
+          try { podklad(); baseKey = key; }
+          catch (e) { if (chybaPodkladu++ < 3) console.warn('mapa: podklad', e); obnov(); }
+          ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(base, -OKRAJ * dpr, -OKRAJ * dpr);
+        }
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       hitList.length = 0;
