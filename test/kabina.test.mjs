@@ -30,3 +30,11 @@ test('vlak: návěstidlo a výpravčí', () => {
   assert.equal(pokynRidice({ vlak: true, s: 300, zs, delka: 2000, now, stoji: false }).text, 'Návěstidlo: volno');
   assert.match(pokynRidice({ vlak: true, s: 1000, zs, delka: 2000, now, stoji: true, prij: -55_000, odj: 5_000 }).detail, /výpravčího/);
 });
+
+test('trasa bez „ostnů“ ke sloupkům zastávek', async () => {
+  const { bezOstnu } = await import('../public/js/kabina.js');
+  // po silnici na východ, u zastávky odskok 8 m na sever a zpět
+  const pts = bezOstnu([[0, 0], [100, 0], [100, -8], [100, 0], [200, 0]]);
+  assert.ok(!pts.some(([, y]) => y === -8));
+  assert.deepEqual(pts[pts.length - 1], [200, 0]);
+});

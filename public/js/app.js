@@ -81,6 +81,12 @@ function infoVozidlo(v, q) {
 let jizda = null;
 // pohled z kabiny; v režimu Řídit hlásí pokyny řidiče nahlas
 const kabina = vytvorKabinu({ svet, provoz, onPokyn: p => { if (jizda && jizda.rezim === 'ridit') rekniNahlas(`${p.text}. ${p.detail}`); } });
+// ovládání přímo v kabině: zpět na mapu, vystoupit (panel s jízdním řádem je v kabině schovaný)
+const akceKabiny = {
+  mapa: () => { if (!jizda) return; jizda.pohled = 'mapa'; kabina.stop(); vykresliJizdu(true); },
+  konec: () => { rekniNahlas('Vystupuješ. Hezký den!'); konecJizdy(); ui.zavri(); },
+};
+function doKabiny() { if (!jizda) return; jizda.pohled = 'kabina'; ui.zavri(); kabina.start(jizda.v, jizda.t, jizda.rezim === 'ridit', akceKabiny); }
 function rekniNahlas(t) {
   if (!U.data().nastaveni.hlas || !('speechSynthesis' in window)) return;
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'cs-CZ'; speechSynthesis.speak(u); } catch { /* bez hlasu */ }
@@ -102,8 +108,7 @@ async function svezt(v, rezim = 'svezt') {
   { const q = mapa.polohy.find(x => x.v.id === v.id) || provoz.polohy(Date.now()).find(x => x.v.id === v.id);
     if (q) { mapa.cam.x = q.x; mapa.cam.y = q.y + (ui.vyska() - 70) / 2 / mapa.cam.s; } }   // hned k vozidlu, pak plynule s ním
   rekniNahlas(rezim === 'ridit' ? `Řídíš ${DRUH[v.druh]} ${v.linka}, směr ${jmeno(t.smer)}. Sleduj pokyny.` : `Vítej na palubě. ${DRUH[v.druh]} ${v.linka}, směr ${jmeno(t.smer)}.`);
-  vykresliJizdu(true);
-  if (jizda.pohled === 'kabina') kabina.start(v, t, rezim === 'ridit');
+  if (jizda.pohled === 'kabina') doKabiny(); else vykresliJizdu(true);
   jizda.timer = setInterval(() => vykresliJizdu(false), 2000);
 }
 $('mapa').addEventListener('pointerdown', () => { if (jizda) jizda.pauza = Date.now() + 8000; });
@@ -113,7 +118,8 @@ function vykresliJizdu(prvni) {
   if (!q) { if (!prvni) { rekniNahlas('Konečná zastávka. Prosíme, vystupte.'); ui.otevri(`<h2>Konečná 🏁</h2><p class="smer">${odznak(v.linka, v.druh)} dojel do konečné. Díky za svezení!</p>`); konecJizdy(true); } return; }
   const u = q.usek, dalsi = q.stoji ? (q.dalsi ? q.dalsi.do : null) : u?.do;
   const iD = dalsi ? zs.findIndex(z => z.n === dalsi) : -1;
-  if (dalsi && dalsi !== jizda.dalsi) { jizda.dalsi = dalsi; if (!prvni) rekniNahlas(`Příští zastávka: ${jmeno(dalsi)}.`); }
+  if (dalsi && dalsi !== jizda.dalsi) { jizda.dalsi = dalsi; if (!prvni && jizda.rezim !== 'ridit') rekniNahlas(`Příští zastávka: ${jmeno(dalsi)}.`); }
+  if (jizda.pohled === 'kabina') return;   // v kabině se panel neukazuje – příští zastávka je přímo v kabině
   const za = u && !q.stoji ? Math.max(0, Math.round((u.prij - Date.now()) / 60_000)) : null;
   // za oknem: obce a místa v okolí vozidla
   const okno = svet.obce.map(o => ({ o, d: Math.hypot(o.x - q.x, o.y - q.y) })).filter(x => x.d < 2500).sort((a, b) => a.d - b.d).slice(0, 3).map(x => x.o.n);
@@ -141,9 +147,7 @@ function konecJizdy(nechatPanel) {
 $('zavrit').addEventListener('click', () => konecJizdy());
 obsah.addEventListener('click', e => {
   const b = jizda && e.target.closest('[data-p]'); if (!b) return;
-  jizda.pohled = b.dataset.p;
-  if (jizda.pohled === 'kabina') kabina.start(jizda.v, jizda.t, jizda.rezim === 'ridit'); else kabina.stop();
-  vykresliJizdu(false);
+  if (b.dataset.p === 'kabina') doKabiny(); else { jizda.pohled = 'mapa'; kabina.stop(); vykresliJizdu(false); }
 });
 obsah.addEventListener('click', e => { if (jizda && e.target.closest('[data-a=vystoupit]')) { rekniNahlas('Vystupuješ. Hezký den!'); konecJizdy(); ui.zavri(); } });
 

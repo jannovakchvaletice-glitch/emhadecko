@@ -66,18 +66,29 @@ export class Provoz {
   }
 }
 
+// směr vozidla z delšího kusu trasy: konec úseku vede často kolmo od silnice ke sloupku zastávky
+// (souřadnice zastávky leží vedle silnice) – ten krátký kousek se pro natočení vynechá
+const OKRAJ = 12;
+export function smerNa(r, d) {
+  const T = r.total; if (!(T > 2 * OKRAJ + 6)) return null;
+  let a = Math.max(OKRAJ, d - 15), b = Math.min(T - OKRAJ, d + 15);
+  if (b - a < 12) { if (b >= T - OKRAJ) a = Math.max(0, b - 25); else b = Math.min(T, a + 25); }
+  const p = along(r, a), q = along(r, b);
+  return p && q && (p.x !== q.x || p.y !== q.y) ? Math.atan2(q.y - p.y, q.x - p.x) : null;
+}
+
 function poloha(s, t) {
   const u = s.useky;
   if (t < u[0].odj || t > u[u.length - 1].prij + 60_000) return null;
   for (let i = 0; i < u.length; i++) {
     const a = u[i];
     if (t >= a.odj && t <= a.prij) {
-      const p = along(a.r, (t - a.odj) / ((a.prij - a.odj) || 1) * a.r.total);
-      return p && { ...p, usek: a, dalsi: a, stoji: false };
+      const d = (t - a.odj) / ((a.prij - a.odj) || 1) * a.r.total, p = along(a.r, d), uh = smerNa(a.r, d);
+      return p && { ...p, ...(uh != null ? { a: uh } : {}), usek: a, dalsi: a, stoji: false };
     }
     if (t > a.prij && (i === u.length - 1 || t < u[i + 1].odj)) {
-      const p = along(a.r, a.r.total);
-      return p && { ...p, usek: a, dalsi: u[i + 1] || null, stoji: true };
+      const p = along(a.r, a.r.total), uh = smerNa(a.r, a.r.total);
+      return p && { ...p, ...(uh != null ? { a: uh } : {}), usek: a, dalsi: u[i + 1] || null, stoji: true };
     }
   }
   return null;
