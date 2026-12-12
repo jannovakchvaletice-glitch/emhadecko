@@ -53,3 +53,24 @@ test('worker: /api/* jde na funkce, ostatní na statické soubory', async () => 
   assert.equal((await worker.fetch(req('/api/neco'), env as any)).status, 404);
   assert.equal((await worker.fetch(new Request('https://x/api/vozidla', { method: 'POST' }), env as any)).status, 405);
 });
+
+test('sdílení polohy: předání šifrované zprávy přes Durable Object, smazání', async () => {
+  const { default: worker, Sdileni } = await import('../src/worker.ts');
+  // jednoduchá náhrada úložiště Durable Objectu
+  const mapa = new Map<string, unknown>(); let alarm = 0;
+  const storage = { get: async (k: string) => mapa.get(k), put: async (k: string, v: unknown) => { mapa.set(k, v); }, deleteAll: async () => mapa.clear(), deleteAlarm: async () => { alarm = 0; }, setAlarm: async (t: number) => { alarm = t; } };
+  const obj = new Sdileni({ storage } as any, {});
+  const env = { ASSETS: { fetch: async () => new Response('web') }, SDILENI: { idFromName: (n: string) => n, get: () => obj } };
+  const id = 'a'.repeat(32), url = (q = '') => `https://x/api/sdileni/${id}${q}`;
+  assert.equal((await worker.fetch(new Request(url()), env as any)).status, 204);                  // zatím nic
+  assert.equal((await worker.fetch(new Request(url(), { method: 'PUT', body: JSON.stringify({ d: 'x'.repeat(40) }) }), env as any)).status, 204);
+  const z = await (await worker.fetch(new Request(url()), env as any)).json() as any;
+  assert.equal(z.d, 'x'.repeat(40)); assert.ok(alarm > Date.now() + 5 * 3_600_000);
+  assert.equal((await worker.fetch(new Request(url('?konec=1'), { method: 'PUT', body: JSON.stringify({ d: 'y'.repeat(40) }) }), env as any)).status, 204);
+  assert.ok(alarm < Date.now() + 31 * 60_000);
+  assert.equal((await worker.fetch(new Request(url(), { method: 'PUT', body: JSON.stringify({ d: '<script>' }) }), env as any)).status, 400);
+  assert.equal((await worker.fetch(new Request(url(), { method: 'POST' }), env as any)).status, 405);
+  assert.equal((await worker.fetch(new Request('https://x/api/sdileni/kratke'), env as any)).status, 404);
+  assert.equal((await worker.fetch(new Request(url(), { method: 'DELETE' }), env as any)).status, 204);
+  assert.equal((await worker.fetch(new Request(url()), env as any)).status, 204);
+});

@@ -1,6 +1,8 @@
 // Hra venku: skutečná cesta s živým vedením.
 // Na zastávku → čekej → přijíždí → jedeš → vystupuj → (přestup | do cíle) → hotovo.
 // Poloha hráče (GPS) zůstává jen v zařízení; na server jde jen zastávka, spoj a cíl (veřejné místo nebo nejbližší zastávka).
+import * as SD from './sdileni.js';
+import qrcode from './vendor/qrcode.mjs';
 import { jizdenkaTip, jizdenkaKontrola } from './jizdenky.js';
 import * as api from './api.js';
 import * as U from './ulozeni.js';
@@ -43,7 +45,85 @@ export function vytvorVenku({ mapa, svet, ui }) {
   async function drzDisplej() {
     try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch { /* nepodporováno */ }
   }
-  document.addEventListener('visibilitychange', () => { if (G && document.visibilityState === 'visible') drzDisplej(); });
+  /* ---------- připomínky: dítě odešlo z aplikace během cesty ---------- */
+  // Stránka na pozadí běží jen omezeně (hlavně iPhone ji brzy uspí), proto: upozornění hned při odchodu,
+  // pak opakovaně, dokud to telefon dovolí, a po návratu krátké shrnutí, kde dítě je a co ho čeká.
+  let pripom = null, odesel = 0;
+  function textPripominky() {
+    if (!G) return 'Zkontroluj cestu.';
+    const j = jizda();
+    if (G.faze === 'pesky') return 'Jdeš pěšky do cíle. Otevři mapku a zkontroluj, kudy dál.';
+    if (G.faze === 'nazast' && j) return `Jdeš na zastávku ${jmeno(j.z)}. Spoj ${j.linka} jede v ${hhmm(j.odj)}.`;
+    if ((G.faze === 'cekej' || G.faze === 'prijizdi') && j) return `Čekáš na ${DRUH[j.druh]} ${j.linka}, odjezd v ${hhmm(j.odj)}. Otevři aplikaci, ať víš, kdy přijede.`;
+    if ((G.faze === 'jedes' || G.faze === 'vystupuj') && j) { const m = Math.round((j.prij - Date.now()) / 60_000); return `Vystupuješ v zastávce ${jmeno(j.do)}${m > 0 ? ` za ${m} min` : ' už teď'}. Podívej se, kde jsi.`; }
+    if (G.faze === 'docile') return `Dojdi do cíle, ${jmeno(G.cil.n)}. Podívej se na mapku.`;
+    return 'Zkontroluj cestu – kde jsi? Podívej se na mapku.';
+  }
+  const TITULKY = ['Zkontroluj cestu!', 'Kde jsi? Podívej se na mapku', 'Hlídej, kdy vystoupit', 'Jsi pořád na trase?'];
+  document.addEventListener('visibilitychange', () => {
+    if (!G) return;
+    if (document.visibilityState === 'hidden') {
+      odesel = Date.now(); sdilej(true);
+      oznam('Hra tě pořád vede', textPripominky(), 'pripominka');
+      clearInterval(pripom); let n = 0;
+      pripom = setInterval(() => {
+        if (!G || document.visibilityState === 'visible') { clearInterval(pripom); return; }
+        const j = jizda(), m = j ? (j.prij - Date.now()) / 60_000 : 99;
+        if (G.faze === 'jedes' && m < 4 && !G.hlaseno['pr-vystup' + G.i]) { G.hlaseno['pr-vystup' + G.i] = 1; oznam('Za chvíli vystupuješ!', textPripominky(), 'pripominka'); return; }
+        oznam(TITULKY[++n % TITULKY.length], textPripominky(), 'pripominka');
+      }, 90_000);
+    } else {
+      clearInterval(pripom); drzDisplej(); sdilej(true);
+      if (odesel && Date.now() - odesel > 20_000) rekni('Vítej zpátky. ' + textPripominky());
+      odesel = 0;
+    }
+  });
+
+  /* ---------- sdílení cesty s rodičem (šifrovaně, jen během cesty) ---------- */
+  let sdil = SD.ulozene(), posledniSdileni = 0, posledniFaze = '';
+  function stavProRodice(faze) {
+    const j = G && jizda(), [clat, clon] = G ? P().ll(G.cil.x, G.cil.y) : [0, 0];
+    return {
+      t: Date.now(), faze: faze || (G ? G.faze : 'konec'), otevreno: document.visibilityState === 'visible',
+      cil: G ? { n: jmeno(G.cil.n), lat: +clat.toFixed(5), lon: +clon.toFixed(5) } : null,
+      ja: ja ? { lat: +ja.lat.toFixed(5), lon: +ja.lon.toFixed(5), p: Math.round(ja.presnost || 0), t: ja.t } : null,
+      spoj: j ? { linka: j.linka, druh: j.druh, smer: j.smer, z: j.z, do: j.do, odj: j.odj, prij: j.prij, zp: j.zp ?? null, trip: j.trip } : null,
+      pesky: G && G.pesky ? { zbyva: Math.round((stavPesky() || { zbyva: G.pesky.delka }).zbyva) } : null,
+    };
+  }
+  function sdilej(hned, faze, konec) {
+    if (!sdil) return;
+    const f = faze || (G && G.faze) || '';
+    if (!hned && f === posledniFaze && Date.now() - posledniSdileni < 20_000) return;
+    posledniSdileni = Date.now(); posledniFaze = f;
+    SD.posli(sdil, stavProRodice(faze), konec).catch(() => {});
+  }
+  function konecSdileni(faze) {
+    if (!sdil) return;
+    sdilej(true, faze, true);
+    sdil = null; SD.zapomen();
+  }
+  function ukazSdileni() {
+    if (!sdil) { sdil = SD.novy(); SD.uloz(sdil); }
+    sdilej(true);
+    const url = SD.odkaz(sdil);
+    let svg = '';
+    try { const q = qrcode(0, 'M'); q.addData(url); q.make(); svg = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); } catch { /* bez QR */ }
+    ui.otevri(`<h2>👪 Sdílet cestu s rodičem</h2>
+      <p class="smer">Ať rodič naskenuje tenhle kód svým telefonem (fotoaparátem).</p>
+      <div class="qr-sdileni">${svg}</div>
+      <button class="druhe" data-a="odkaz">Poslat odkaz rodiči</button>
+      <p class="tip">Rodič uvidí, kde jsi a jakým spojem jedeš – <b>jen během téhle cesty</b>. Poloha je zašifrovaná, server ji nepřečte a po cestě se smaže. Kód a odkaz dej jen rodičům.</p>
+      <button class="hlavni" data-a="zpet">Pokračovat v cestě</button><button class="druhe" data-a="stop">Přestat sdílet</button>`, el => {
+      el.querySelector('[data-a=zpet]').onclick = () => obrazovka();
+      el.querySelector('[data-a=stop]').onclick = () => { const s = sdil; sdil = null; SD.zapomen(); if (s) SD.smaz(s); ui.hlaska('Sdílení s rodičem je vypnuté.'); obrazovka(); };
+      el.querySelector('[data-a=odkaz]').onclick = async () => {
+        try { if (navigator.share) { await navigator.share({ title: 'emhadecko – kde je dítě', url }); return; } } catch { return; }
+        try { await navigator.clipboard.writeText(url); ui.hlaska('Odkaz je zkopírovaný – pošli ho rodiči.'); } catch { ui.hlaska(url); }
+      };
+    });
+    ui.oznac('venku-sdileni');
+  }
 
   /* ---------- GPS ---------- */
   function sleduj() {
@@ -207,7 +287,9 @@ export function vytvorVenku({ mapa, svet, ui }) {
     krok(true);
   }
 
-  function ukonci(hotovo) {
+  function ukonci(hotovo, zachovatSdileni) {
+    if (!zachovatSdileni) konecSdileni(hotovo ? 'cil' : 'ukonceno');
+    clearInterval(pripom);
     clearInterval(G && G.timer); G = null; nesleduj();
     mapa.sledovany = null; mapa.onFrame = null; mapa.trasy = []; mapa.body = [];
     try { wake && wake.release(); } catch { /* */ } wake = null;
@@ -315,11 +397,13 @@ export function vytvorVenku({ mapa, svet, ui }) {
   /* ---------- obrazovky ---------- */
   function obrazovka(jenAktualizace) {
     if (!G) return;
+    sdilej(false);
+    if (jenAktualizace && ui.aktualni() === 'venku-sdileni') return;   // rodič právě skenuje QR kód
     const j = jizda(), f = G.faze;
     const kroky = ['nazast', 'cekej', 'prijizdi', 'jedes', 'vystupuj'];
     const k = f === 'docile' ? 5 : kroky.indexOf(f);
     const tecky = G.pesky ? '<span class="pesi-stitek">🚶 pěšky</span>' : [0, 1, 2, 3, 4].map(i => `<span class="tecka ${i < k ? 'hotovo' : i === k ? 'ted' : ''}"></span>`).join('');
-    const hlava = `<div class="venku-hlava">${tecky}<button class="mala" data-a="hlas">${U.data().nastaveni.hlas ? '🔊' : '🔇'}</button><button class="mala" data-a="konec">Ukončit</button></div>`;
+    const hlava = `<div class="venku-hlava">${tecky}<button class="mala ${sdil ? 'sdilim' : ''}" data-a="rodic" title="Sdílet cestu s rodičem">${sdil ? '👪 sdílím' : '👪'}</button><button class="mala" data-a="hlas">${U.data().nastaveni.hlas ? '🔊' : '🔇'}</button><button class="mala" data-a="konec">Ukončit</button></div>`;
     let h = '';
     if (f === 'nazast') {
       const d = ja ? vzd(ja, j.zXY) : null, s = ja ? smer(ja, j.zXY) : null;
@@ -389,10 +473,11 @@ export function vytvorVenku({ mapa, svet, ui }) {
   function vazby(el) {
     const on = (a, fn) => el.querySelectorAll(`[data-a=${a}]`).forEach(b => b.onclick = fn);
     on('konec', () => { if (confirmKonec()) ukonci(); });
+    on('rodic', ukazSdileni);
     on('hlas', () => { U.nastav('hlas', !U.data().nastaveni.hlas); obrazovka(); });
     on('jsem', () => { G.faze = 'cekej'; obnovRealny(); obrazovka(); });
     on('nastoupil', nastoupil);
-    on('ujel', () => { const c = G.cil; ukonci(true); planuj(c); });
+    on('ujel', () => { const c = G.cil; sdilej(true, 'hleda'); ukonci(true, true); planuj(c); });
     on('vystoupil', dalsiUsek);
     on('cil', () => hotovo());
   }

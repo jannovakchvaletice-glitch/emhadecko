@@ -21,3 +21,16 @@ enabled = true
 [[previews.kv_namespaces]]
 binding = "KV"
 id = "7d0919906a9f4e4d89320562bb1f0a53"
+
+# sdílení polohy dítěte s rodičem (jen šifrované zprávy, viz src/sdileni.ts); SQLite Durable Object jde i na bezplatném plánu
+[[durable_objects.bindings]]
+name = "SDILENI"
+class_name = "Sdileni"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Sdileni"]
+
+[[previews.durable_objects.bindings]]
+name = "SDILENI"
+class_name = "Sdileni"

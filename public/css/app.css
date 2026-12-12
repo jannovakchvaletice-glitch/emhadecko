@@ -151,3 +151,6 @@ input,textarea{-webkit-user-select:text;user-select:text}
 
 /* panel vozidla / spoje: nižší, aby nad ním byla vidět trasa na mapě */
 #panel.nizky{max-height:min(38vh,360px)}
+.qr-sdileni{background:#fff;border:2px solid var(--hneda);border-radius:14px;padding:10px;width:min(240px,70vw);margin:8px auto}
+.qr-sdileni svg{display:block;width:100%;height:auto}
+.mala.sdilim{background:#eaf3e2;border-color:#3b6d11;color:#2f5d14}

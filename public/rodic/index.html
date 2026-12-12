@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>emhadecko – kde je dítě</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Hra pro děti: naplánuj si cestu autobusem a vlakem v okresech Kutná Hora a Kolín a pak si ji opravdu projeď. Skutečné vlaky, autobusy a jízdní řád.">
+<meta name="theme-color" content="#fbf3df">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="preload" href="/fonts/patrick-hand-latin-ext-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/app.css">
+<style>:root{--nav:0px}#panel{bottom:calc(36px + env(safe-area-inset-bottom))}.stav-rodic h2{margin-bottom:4px}.stari{display:inline-block;border-radius:8px;padding:2px 8px;font-weight:800;font-size:14px;background:#eaf3e2}.stari.stare{background:#fff6d8}.stari.zavrene{background:#fbe0d6}</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="maskot" viewBox="0 0 80 80"><rect x="8" y="10" width="64" height="52" rx="16" fill="#f2b134" stroke="#4a3628" stroke-width="3"/><rect x="16" y="18" width="48" height="16" rx="6" fill="#dff3ff" stroke="#4a3628" stroke-width="2.5"/><circle cx="29" cy="45" r="6" fill="#fff" stroke="#4a3628" stroke-width="2.5"/><circle cx="51" cy="45" r="6" fill="#fff" stroke="#4a3628" stroke-width="2.5"/><circle cx="30" cy="46" r="2.6" fill="#4a3628"/><circle cx="52" cy="46" r="2.6" fill="#4a3628"/><path d="M34 54q6 5 12 0" fill="none" stroke="#4a3628" stroke-width="2.5" stroke-linecap="round"/><circle cx="22" cy="65" r="7" fill="#4a3628"/><circle cx="58" cy="65" r="7" fill="#4a3628"/></symbol></svg>
+
+<canvas id="mapa" aria-label="Mapa s polohou dítěte"></canvas>
+
+<header id="hlava" class="karta">
+  <svg class="maskot" viewBox="0 0 80 80" aria-hidden="true"><use href="#maskot"/></svg>
+  <div>
+    <h1>Kde je dítě</h1>
+    <p id="pocet" aria-live="polite">načítám…</p>
+  </div>
+</header>
+
+<div id="zoom">
+  <button id="plus" aria-label="Přiblížit">+</button>
+  <button id="minus" aria-label="Oddálit">−</button>
+  <button id="cely" aria-label="Ukázat dítě" title="Ukázat dítě">👧</button>
+</div>
+
+<section id="panel" class="karta stav-rodic" aria-live="polite">
+  <div id="obsah"><p class="pozn">Načítám…</p></div>
+</section>
+
+<div id="hlaska" role="status" hidden></div>
+
+<footer id="zdroje">Poloha je šifrovaná mezi telefony, server ji nepřečte · Jízdní řády: <a href="https://transitous.org/" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">zdroje dat</a>) · Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></footer>
+
+<script type="module" src="/js/rodic.js"></script>
+</body>
+</html>
