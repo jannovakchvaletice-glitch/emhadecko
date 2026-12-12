@@ -9,6 +9,8 @@ export function vytvorMapu(cv, svet, provoz) {
   const cam = { x: 0, y: 0, s: 0.05 };
   const filtr = { vlak: true, bus: true, mhd: true, mista: true };
   let W = 0, H = 0, dpr = 1, pat = patterns(bctx), baseKey = '', ver = 0, anim = null;
+  // podklad se kreslí s okrajem navíc; při posunu/zoomu prstem se jen posune hotový obrázek a celý se překreslí, až se mapa zastaví
+  let OKRAJ = 0, bc = null, pohyb = 0, posledni = 0;
   const hitList = [];
   const M = {
     cam, filtr, svet, provoz,
@@ -20,12 +22,14 @@ export function vytvorMapu(cv, svet, provoz) {
     onTap: null,            // (hit, [wx, wy]) => true když klepnutí obsloužil
     onFrame: null,          // (now) => void – volá se každý snímek (např. hra venku)
     stav: '',
+    pauza: false,           // true = mapa se nekreslí (např. je přes ni pohled z kabiny)
   };
   svet.onChange = () => { ver++; };
 
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    OKRAJ = Math.round(Math.max(W, H) * 0.25); baseKey = '';
   }
   const view = () => ({ x0: cam.x - W / 2 / cam.s, x1: cam.x + W / 2 / cam.s, y0: cam.y - H / 2 / cam.s, y1: cam.y + H / 2 / cam.s });
   const toScreen = (x, y) => [(x - cam.x) * cam.s + W / 2, (y - cam.y) * cam.s + H / 2];
@@ -63,13 +67,29 @@ export function vytvorMapu(cv, svet, provoz) {
 
   /* ---------- vykreslení ---------- */
   function podklad() {
-    if (base.width !== cv.width || base.height !== cv.height) { base.width = cv.width; base.height = cv.height; }
+    const bw = Math.round((W + 2 * OKRAJ) * dpr), bh = Math.round((H + 2 * OKRAJ) * dpr);
+    if (base.width !== bw || base.height !== bh) { base.width = bw; base.height = bh; }
     bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.fillStyle = C.papir; bctx.fillRect(0, 0, base.width, base.height);
-    bctx.setTransform(dpr * cam.s, 0, 0, dpr * cam.s, dpr * (W / 2 - cam.x * cam.s), dpr * (H / 2 - cam.y * cam.s));
-    svet.draw(bctx, cam.s, view(), pat);
-    bctx.setTransform(dpr, 0, 0, dpr, 0, 0); bctx.fillStyle = pat.papir; bctx.fillRect(0, 0, W, H);
+    bctx.setTransform(dpr * cam.s, 0, 0, dpr * cam.s, dpr * (OKRAJ + W / 2 - cam.x * cam.s), dpr * (OKRAJ + H / 2 - cam.y * cam.s));
+    const v = view(), m = OKRAJ / cam.s;
+    svet.draw(bctx, cam.s, { x0: v.x0 - m, x1: v.x1 + m, y0: v.y0 - m, y1: v.y1 + m }, pat);
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0); bctx.fillStyle = pat.papir; bctx.fillRect(0, 0, W + 2 * OKRAJ, H + 2 * OKRAJ);
+    bc = { x: cam.x, y: cam.y, s: cam.s };
   }
-  function frame() {
+  // hotový podklad posunutý/zvětšený podle aktuální kamery
+  function podkladPosunuty() {
+    const k = cam.s / bc.s;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = C.papir; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(k, 0, 0, k, dpr * ((bc.x - cam.x) * cam.s + W / 2 - (OKRAJ + W / 2) * k), dpr * ((bc.y - cam.y) * cam.s + H / 2 - (OKRAJ + H / 2) * k));
+    ctx.drawImage(base, 0, 0);
+  }
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (M.pauza) return;
+    const hybe = anim || ptr.size > 0 || performance.now() - pohyb < 180;
+    // v klidu stačí ~20 snímků za sekundu (vozidla jezdí pomalu), při posouvání plná rychlost
+    if (!hybe && t - posledni < 48) return;
+    posledni = t;
     const now = Date.now();
     if (anim) {
       const k = Math.min(1, (performance.now() - anim.t0) / anim.d), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
@@ -80,14 +100,17 @@ export function vytvorMapu(cv, svet, provoz) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (svet.proj) {
       const key = [cam.x, cam.y, cam.s, cv.width, cv.height, ver].join();
-      if (key !== baseKey) { podklad(); baseKey = key; }
-      ctx.drawImage(base, 0, 0);
+      if (key === baseKey) { ctx.drawImage(base, -OKRAJ * dpr, -OKRAJ * dpr); }
+      else {
+        const k = bc ? cam.s / bc.s : 0, dx = bc ? Math.abs(bc.x - cam.x) * cam.s : 1e9, dy = bc ? Math.abs(bc.y - cam.y) * cam.s : 1e9;
+        if (hybe && bc && k > 0.7 && k < 1.45 && dx < OKRAJ * 0.9 && dy < OKRAJ * 0.9) podkladPosunuty();
+        else { podklad(); baseKey = key; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(base, -OKRAJ * dpr, -OKRAJ * dpr); }
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       hitList.length = 0;
       drawTrasy(); drawObce(); drawZastavky(); if (filtr.mista) drawPoi(); drawMoje(); drawVozidla(now); drawBody();
       if (M.onFrame) M.onFrame(now);
     } else { ctx.fillStyle = C.papir; ctx.fillRect(0, 0, cv.width, cv.height); }
-    requestAnimationFrame(frame);
   }
 
   function label(text, x, y, { size = 14, font = 'Nunito', weight = 800, bg = '#fffbf0', fg = C.ink, border = C.hneda, pad = 5 } = {}) {
@@ -181,11 +204,12 @@ export function vytvorMapu(cv, svet, provoz) {
       const rank = t => { const i = POI_PORADI.indexOf(t); return i < 0 ? 99 : i; };
       poiSerazena = Object.assign([...svet.poi].sort((a, b) => rank(a.t) - rank(b.t)), { zdroj: svet.poi });
     }
-    const r = s < 0.3 ? 8 : 11, rozestup = s < 0.3 ? 22 : 26, obsazeno = [];
+    const r = s < 0.3 ? 8 : 11, rozestup = s < 0.3 ? 22 : 26, obsazeno = new Set();
     for (const p of poiSerazena) {
       const [sx, sy] = toScreen(p.x, p.y); if (!inView(sx, sy)) continue;
-      if (obsazeno.some(([x, y]) => Math.abs(x - sx) < rozestup && Math.abs(y - sy) < rozestup)) continue;
-      obsazeno.push([sx, sy]);
+      const gx = Math.floor(sx / rozestup), gy = Math.floor(sy / rozestup);
+      if (obsazeno.has(gx + ',' + gy)) continue;
+      obsazeno.add(gx + ',' + gy);
       ikona(p.t, sx, sy, r);
       if (s > 0.8) textVedle(p.n, sx, sy);
       hitList.push({ typ: 'p', p, sx, sy, r: r + 3 });
@@ -253,6 +277,7 @@ export function vytvorMapu(cv, svet, provoz) {
   cv.addEventListener('pointermove', e => {
     if (!ptr.has(e.pointerId)) return;
     const prev = ptr.get(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]);
+    pohyb = performance.now();
     if (ptr.size === 1) { const dx = e.clientX - prev[0], dy = e.clientY - prev[1]; moved += Math.abs(dx) + Math.abs(dy); cam.x -= dx / cam.s; cam.y -= dy / cam.s; clamp(); }
     else if (ptr.size === 2 && pinch) { const n = pinchState(); zoomAt(n.d / pinch.d, n.cx, n.cy); cam.x -= (n.cx - pinch.cx) / cam.s; cam.y -= (n.cy - pinch.cy) / cam.s; clamp(); pinch = n; moved += 10; }
   });
@@ -262,7 +287,7 @@ export function vytvorMapu(cv, svet, provoz) {
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   function pinchState() { const [a, b] = [...ptr.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 }; }
-  cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); pohyb = performance.now(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
   cv.addEventListener('dblclick', e => zoomAt(2, e.clientX, e.clientY));
   function tap(x, y) {
     let best = null, bd = 1e9;

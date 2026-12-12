@@ -64,6 +64,12 @@ export class Provoz {
     }
     return out;
   }
+  // poloha jednoho spoje (kabina) – bez přepočtu všech vozidel v každém snímku
+  polohaSpoje(id, t = Date.now()) {
+    const s = this.list.find(x => x.id === id); if (!s) return null;
+    const p = this.ukazka ? demoPos(s, t) : poloha(s, t);
+    return p ? { v: s, ...p } : null;
+  }
 }
 
 // směr vozidla z delšího kusu trasy: konec úseku vede často kolmo od silnice ke sloupku zastávky

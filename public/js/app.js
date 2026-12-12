@@ -85,10 +85,10 @@ let jizda = null;
 const kabina = vytvorKabinu({ svet, provoz, onPokyn: p => { if (jizda && jizda.rezim === 'ridit') rekniNahlas(`${p.text}. ${p.detail}`); } });
 // ovládání přímo v kabině: zpět na mapu, vystoupit (panel s jízdním řádem je v kabině schovaný)
 const akceKabiny = {
-  mapa: () => { if (!jizda) return; jizda.pohled = 'mapa'; kabina.stop(); vykresliJizdu(true); },
+  mapa: () => { if (!jizda) return; jizda.pohled = 'mapa'; kabina.stop(); mapa.pauza = false; vykresliJizdu(true); },
   konec: () => { rekniNahlas('Vystupuješ. Hezký den!'); konecJizdy(); ui.zavri(); },
 };
-function doKabiny() { if (!jizda) return; jizda.pohled = 'kabina'; ui.zavri(); kabina.start(jizda.v, jizda.t, jizda.rezim === 'ridit', akceKabiny); }
+function doKabiny() { if (!jizda) return; jizda.pohled = 'kabina'; ui.zavri(); mapa.pauza = true; kabina.start(jizda.v, jizda.t, jizda.rezim === 'ridit', akceKabiny); }
 function rekniNahlas(t) {
   if (!U.data().nastaveni.hlas || !('speechSynthesis' in window)) return;
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'cs-CZ'; speechSynthesis.speak(u); } catch { /* bez hlasu */ }
@@ -141,7 +141,7 @@ function vykresliJizdu(prvni) {
 }
 function konecJizdy(nechatPanel) {
   if (!jizda) return;
-  kabina.stop();
+  kabina.stop(); mapa.pauza = false;
   clearInterval(jizda.timer); jizda = null;
   mapa.onFrame = null; mapa.sledovany = null; mapa.vybrano = null; mapa.trasy = []; aktTrasa = null;
   if (!nechatPanel) panel.classList.remove('nizky');
@@ -149,7 +149,7 @@ function konecJizdy(nechatPanel) {
 $('zavrit').addEventListener('click', () => konecJizdy());
 obsah.addEventListener('click', e => {
   const b = jizda && e.target.closest('[data-p]'); if (!b) return;
-  if (b.dataset.p === 'kabina') doKabiny(); else { jizda.pohled = 'mapa'; kabina.stop(); vykresliJizdu(false); }
+  if (b.dataset.p === 'kabina') doKabiny(); else { jizda.pohled = 'mapa'; kabina.stop(); mapa.pauza = false; vykresliJizdu(false); }
 });
 obsah.addEventListener('click', e => { if (jizda && e.target.closest('[data-a=vystoupit]')) { rekniNahlas('Vystupuješ. Hezký den!'); konecJizdy(); ui.zavri(); } });
 

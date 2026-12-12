@@ -112,7 +112,7 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     raf = requestAnimationFrame(snimek);
     if (!J) return;
     rozmer();
-    const now = Date.now(), q = provoz.polohy(now).find(x => x.v.id === J.v.id);
+    const now = Date.now(), q = provoz.polohaSpoje ? provoz.polohaSpoje(J.v.id, now) : provoz.polohy(now).find(x => x.v.id === J.v.id);
     if (q && J.T.pts.length > 1) {
       const r = polohaNaTrase(J.T, q.x, q.y, J.i); J.i = r.i;
       if (J.s == null || Math.abs(r.s - J.s) > 400) J.s = r.s; else J.s += (r.s - J.s) * 0.2;
@@ -165,12 +165,12 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     // body trasy před vozidlem
     const S = [];
     // cesta před vozidlem; když se trasa stáčí zpět (smyčka u nádraží, otočka), dál se nekreslí
-    let maxZ = 0;
-    for (let d = 0.5; d <= 1400 && s + d <= T.delka; d += d < 12 ? 0.5 : d < 150 ? 3 : d < 500 ? 8 : 20) {
-      const [x, z] = lok(bodNa(T, s + d));
-      if (z < maxZ - 4) break;
-      maxZ = Math.max(maxZ, z);
-      if (z > 0.25) S.push([x, z, s + d]);
+    // body jsou ukotvené ke krajině (násobky kroku od začátku trasy), takže se mezi snímky neposouvají a nic nebliká
+    let maxZ = 0, konec = false;
+    const pridej = w => { if (konec || w > T.delka) return; const [x, z] = lok(bodNa(T, w)); if (z < maxZ - 4) { konec = true; return; } maxZ = Math.max(maxZ, z); if (z > 0.25) S.push([x, z, w]); };
+    pridej(s + 0.5);
+    for (const [d0, d1, krok] of [[0.5, 12, 1], [12, 150, 3], [150, 500, 9], [500, 1400, 18]]) {
+      for (let w = Math.ceil((s + d0) / krok) * krok; w < s + d1 && !konec; w += krok) pridej(w);
     }
     // silnice / kolejový svršek jako pás
     const pas = (sirka, barva, okraj) => {
@@ -202,7 +202,7 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     };
     if (vlak) {
       pas(4.2, '#c9c0ae', '#a99f8c');
-      for (const [x, z, sw] of S) { if (z > 140 || Math.round(sw) % 3) continue; const l = proj(x - 1.3, z), r = proj(x + 1.3, z); ctx.strokeStyle = '#8a6f52'; ctx.lineWidth = Math.max(1, meritko(z) * 0.22); ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(r[0], r[1]); ctx.stroke(); }
+      for (const [x, z, sw] of S) { if (z > 140 || Math.abs(sw / 3 - Math.round(sw / 3)) > 0.01) continue; const l = proj(x - 1.3, z), r = proj(x + 1.3, z); ctx.strokeStyle = '#8a6f52'; ctx.lineWidth = Math.max(1, meritko(z) * 0.22); ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(r[0], r[1]); ctx.stroke(); }
       cara(-0.72, '#6b7385', 6); cara(0.72, '#6b7385', 6);
     } else {
       pas(7.5, '#fffbf0', '#cfc3a3');
