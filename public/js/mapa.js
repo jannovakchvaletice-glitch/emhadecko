@@ -131,7 +131,7 @@ export function vytvorMapu(cv, svet, provoz) {
     return w;
   }
   const inView = (sx, sy, m = 40) => sx > -m && sy > -m && sx < W + m && sy < H + m;
-  const jmeno = n => String(n || '').replace(/,,/g, ', ');
+  const jmeno = n => String(n || '').replace(/,,/g, ', ').replace(/,(?=\S)/g, ', ');
 
   function drawTrasy() {
     for (const t of M.trasy) {

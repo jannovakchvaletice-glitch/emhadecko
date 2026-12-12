@@ -4,7 +4,7 @@ export const OKLIKA = 1.3;         // skutečná cesta je delší než vzdušná
 export const pesky = m => m * OKLIKA;                       // odhad délky pěší cesty (m)
 export const chuzeMin = m => Math.max(1, Math.ceil(pesky(m) / CHUZE / 60)); // minuty chůze
 export const vzd = (a, b) => Math.hypot(a.x - b.x, a.y - b.y); // ve světových metrech
-export const jmeno = n => String(n || '').replace(/,,/g, ', ').replace(/[‎‏]/g, '').trim();
+export const jmeno = n => String(n || '').replace(/,,/g, ', ').replace(/,(?=\S)/g, ', ').replace(/[‎‏]/g, '').trim();
 
 export function nejblizsi(svet, bod, n = 5, max = 1500) {
   return svet.stops.map(z => ({ z, d: vzd(z, bod) })).filter(o => o.d <= max).sort((a, b) => a.d - b.d).slice(0, n);
