@@ -347,6 +347,22 @@ $('cely').onclick = () => {
 // jakmile hráč s mapou pohne, další klepnutí na domeček zase hledá polohu
 $('mapa').addEventListener('pointerdown', () => { uMe = false; });
 setInterval(() => { $('pocet').textContent = mapa.stav || 'načítám…'; }, 1000);
+// hlášení o načítání mapy a spojů (zmizí, jakmile je vše načteno)
+{
+  const box = $('nacitani'), txt = $('nacitani-text'); let od = 0;
+  setInterval(() => {
+    let t = '';
+    if (!svet.proj) t = 'Načítám mapu…';
+    else if (svet.loading.size) t = 'Načítám ulice a domy…';
+    else if (provoz.stav === 'načítám') t = 'Načítám vlaky a autobusy…';
+    if (t) { if (!od) od = Date.now(); }
+    else od = 0;
+    // krátké načtení (pod 0,3 s) nezobrazovat, ať hlášení neblikne
+    const ukaz = !!t && Date.now() - od > 300 && !document.body.classList.contains('na-strance');
+    if (ukaz) txt.textContent = t;
+    box.hidden = !ukaz;
+  }, 200);
+}
 
 async function start() {
   try { await svet.init(); } catch { $('pocet').textContent = 'Mapová data se nenačetla.'; return; }

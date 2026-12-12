@@ -182,3 +182,10 @@ body.v-kabine #filtry,body.v-kabine #zoom,body.v-kabine #hlava{visibility:hidden
 body.na-strance #filtry,body.na-strance #zoom,body.na-strance #zdroje{display:none}
 body.na-strance #mapa{filter:saturate(.5) opacity(.6)}
 .tab td:first-child{width:1%;padding-right:var(--m3)}
+
+/* hlášení o načítání */
+#nacitani{position:fixed;left:50%;top:calc(var(--nahore,0px) + 50%);transform:translate(-50%,-50%);z-index:5;display:flex;align-items:center;gap:var(--m2);background:var(--karta);border:2px solid var(--hneda);border-radius:999px;padding:var(--m2) var(--m4);box-shadow:1px 2px 0 rgba(107,79,58,.25);font-weight:800;font-size:15px;pointer-events:none}
+#nacitani[hidden]{display:none}
+#nacitani .tocka{width:16px;height:16px;border-radius:50%;border:3px solid #e9dcc0;border-top-color:var(--acc,#d9653b);animation:toc .8s linear infinite}
+@keyframes toc{to{transform:rotate(360deg)}}
+body.v-kabine #nacitani{display:none}

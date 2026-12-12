@@ -22,7 +22,8 @@ export function vytvorMapu(cv, svet, provoz) {
     onTap: null,            // (hit, [wx, wy]) => true když klepnutí obsloužil
     onFrame: null,          // (now) => void – volá se každý snímek (např. hra venku)
     stav: '',
-    pauza: false,           // true = mapa se nekreslí (např. je přes ni pohled z kabiny)
+    pauza: false,
+    get meritko() { return cam.s; },           // true = mapa se nekreslí (např. je přes ni pohled z kabiny)
   };
   svet.onChange = () => { ver++; };
 
