@@ -163,7 +163,14 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     ctx.fillStyle = vlak ? '#b7d39a' : '#e9dfc0'; ctx.fillRect(0, hor, W, H - hor);
     // body trasy před vozidlem
     const S = [];
-    for (let d = 0.5; d <= 1400 && s + d <= T.delka; d += d < 12 ? 0.5 : d < 150 ? 3 : d < 500 ? 8 : 20) { const [x, z] = lok(bodNa(T, s + d)); if (z > 0.25) S.push([x, z, s + d]); }
+    // cesta před vozidlem; když se trasa stáčí zpět (smyčka u nádraží, otočka), dál se nekreslí
+    let maxZ = 0;
+    for (let d = 0.5; d <= 1400 && s + d <= T.delka; d += d < 12 ? 0.5 : d < 150 ? 3 : d < 500 ? 8 : 20) {
+      const [x, z] = lok(bodNa(T, s + d));
+      if (z < maxZ - 4) break;
+      maxZ = Math.max(maxZ, z);
+      if (z > 0.25) S.push([x, z, s + d]);
+    }
     // silnice / kolejový svršek jako pás
     const pas = (sirka, barva, okraj) => {
       if (S.length < 2) return;
@@ -173,8 +180,15 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
         let dx = q2[0] - p0[0], dz = q2[1] - p0[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
         L.push(proj(p[0] - dz * sirka / 2, p[1] + dx * sirka / 2)); R.push(proj(p[0] + dz * sirka / 2, p[1] - dx * sirka / 2));
       }
-      ctx.beginPath(); L.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); for (let i = R.length - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]); ctx.closePath();
-      ctx.fillStyle = barva; ctx.fill(); if (okraj) { ctx.strokeStyle = okraj; ctx.lineWidth = 1.5; ctx.stroke(); }
+      // po jednotlivých dílech (od nejvzdálenějšího), aby se pás v zatáčce nezkroutil do velké plochy
+      ctx.fillStyle = barva;
+      for (let i = L.length - 1; i > 0; i--) {
+        ctx.beginPath(); ctx.moveTo(L[i - 1][0], L[i - 1][1]); ctx.lineTo(L[i][0], L[i][1]); ctx.lineTo(R[i][0], R[i][1]); ctx.lineTo(R[i - 1][0], R[i - 1][1]); ctx.closePath(); ctx.fill();
+      }
+      if (okraj) {
+        ctx.strokeStyle = okraj; ctx.lineWidth = 1.5;
+        for (const E of [L, R]) { ctx.beginPath(); E.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
+      }
     };
     const cara = (x0, barva, sirkaPx, carky) => {
       ctx.strokeStyle = barva; ctx.lineCap = 'round';
