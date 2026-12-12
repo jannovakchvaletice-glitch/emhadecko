@@ -81,9 +81,8 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
   function vytvor() {
     obal = document.createElement('div'); obal.id = 'kabina';
     obal.innerHTML = `<canvas aria-label="Pohled z kabiny"></canvas><div class="kabina-pokyn" hidden></div>
-      <div class="kabina-dalsi"></div>
-      <div class="kabina-ovl"><button data-k="mapa" aria-label="Zpět na mapu">🗺️ Mapa</button><button data-k="konec">Vystoupit</button></div>
-      <p class="kabina-pozn">Jede samo podle skutečné polohy a jízdního řádu – pokyny nejsou na sekundu přesné.</p>`;
+      <div class="kabina-radek"><div class="kabina-dalsi"></div><div class="kabina-ovl"><button data-k="mapa" aria-label="Zpět na mapu">🗺️</button><button data-k="konec">Vystoupit</button></div></div>
+      <p class="kabina-pozn">Jede samo podle skutečné polohy a jízdního řádu.</p>`;
     document.body.appendChild(obal);
     cv = obal.querySelector('canvas'); ctx = cv.getContext('2d'); pokynEl = obal.querySelector('.kabina-pokyn'); dalsiEl = obal.querySelector('.kabina-dalsi');
     obal.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; if (b.dataset.k === 'mapa' && akce.mapa) akce.mapa(); if (b.dataset.k === 'konec' && akce.konec) akce.konec(); });
@@ -138,7 +137,7 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
   function kresli() {
     const T = J.T, s = J.s, vlak = J.vlak;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const palubka = Math.max(120, Math.min(200, H * 0.3)), hor = Math.round((H - palubka) * 0.42), F = W * 0.95, z0 = 5, vyska = vlak ? 3.2 : 2.6, py = H - palubka;
+    const palubka = Math.max(120, Math.min(200, H * 0.3)), hor = Math.round((H - palubka) * 0.4), F = W * 0.95, z0 = 2.6, vyska = vlak ? 3.2 : 2.6, py = H - palubka;
     // směr jízdy (plynule)
     const a = bodNa(T, s), a0 = bodNa(T, s - 10), b = bodNa(T, s + 25);
     let fx = b[0] - a0[0], fy = b[1] - a0[1]; const fl = Math.hypot(fx, fy) || 1; fx /= fl; fy /= fl;

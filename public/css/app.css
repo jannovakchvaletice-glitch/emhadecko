@@ -169,11 +169,11 @@ body.v-kabine #filtry,body.v-kabine #zoom,body.v-kabine #hlava{visibility:hidden
 .kroky-ridice li{border:1.5px solid var(--hneda);border-radius:8px;padding:3px 7px;font-weight:800;font-size:13px;counter-increment:k}
 .kroky-ridice li::before{content:counter(k) " "}
 .kroky-ridice li.ted{background:var(--acc);color:#fff;border-color:var(--acc)}
-#kabina .kabina-dalsi{position:absolute;left:10px;top:calc(var(--kab-top,10px) + env(safe-area-inset-top));background:#2b2b2b;color:#ffd84d;border-radius:10px;padding:5px 10px;font:800 14px/1.25 Nunito,system-ui;max-width:calc(100% - 140px)}
+#kabina .kabina-radek{position:absolute;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));display:flex;gap:8px;align-items:stretch}
+#kabina .kabina-pokyn:not([hidden]) ~ .kabina-radek{top:calc(96px + env(safe-area-inset-top))}
+#kabina .kabina-dalsi{flex:1;min-width:0;background:#2b2b2b;color:#ffd84d;border-radius:10px;padding:5px 10px;font:800 14px/1.25 Nunito,system-ui;overflow:hidden;text-overflow:ellipsis}
 #kabina .kabina-dalsi small{display:block;color:#e8dccb;font-size:11px}
-#kabina .kabina-pokyn:not([hidden]) ~ .kabina-dalsi{--kab-top:92px}
-#kabina .kabina-ovl{position:absolute;right:10px;top:calc(var(--kab-top,10px) + env(safe-area-inset-top));display:flex;gap:6px}
-#kabina .kabina-pokyn:not([hidden]) ~ .kabina-ovl{--kab-top:92px}
+#kabina .kabina-ovl{display:flex;gap:6px}
 #kabina .kabina-ovl button{border:2px solid var(--hneda);border-radius:10px;background:var(--karta);font:800 13px Nunito;padding:6px 9px;color:var(--ink)}
-#kabina .kabina-pozn{bottom:auto;top:calc(var(--kab-top,10px) + 44px + env(safe-area-inset-top));left:10px;color:#6b5a4a}
-#kabina .kabina-pokyn:not([hidden]) ~ .kabina-pozn{--kab-top:92px}
+#kabina .kabina-pozn{position:absolute;left:12px;right:12px;bottom:auto;top:calc(62px + env(safe-area-inset-top));margin:0;font-size:10px;color:#6b5a4a;font-weight:700}
+#kabina .kabina-pokyn:not([hidden]) ~ .kabina-pozn{top:calc(148px + env(safe-area-inset-top))}
