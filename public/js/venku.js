@@ -398,7 +398,13 @@ export function vytvorVenku({ mapa, svet, ui }) {
   }
   const confirmKonec = () => true;
 
-  return { zobraz, zCile: c => { ui.prepni('venku'); zobraz(c); }, bezi: () => !!G };
+  // spoj vybraný v jízdním řádu na mapě: rovnou do hry venku (od cesty na zastávku)
+  function jedSpojem(spojeni, cil) {
+    if (G) { ui.hlaska('Nejdřív dokonči nebo ukonči cestu venku.'); ui.prepni('venku'); return; }
+    ui.prepni('venku');
+    zacni(spojeni, cil, ja);
+  }
+  return { zobraz, zCile: c => { ui.prepni('venku'); zobraz(c); }, jedSpojem, bezi: () => !!G };
 }
 
 /* ---------- obrázek přijíždějícího spoje: autobus u sloupku zastávky, vlak u nástupiště ---------- */

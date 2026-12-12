@@ -116,7 +116,35 @@ async function trasaSpoje(trip, el, odZastavky, vozidloId) {
       const cas = s.odj || s.prij, minula = cas && cas < now - 60_000, zde = odZastavky && s.n === odZastavky;
       return `<li data-n="${esc(s.n)}" class="${minula ? 'hotovo' : ''} ${zde ? 'ted' : ''}">${esc(jmeno(s.n))}<small>${cas ? hhmm(cas) : ''}${s.zp ? ` <span class="pozde">+${s.zp}</span>` : ''}</small></li>`;
     }).join('')}</ol>`;
-  } catch (e) { if (el.isConnected) el.innerHTML = `<p class="pozn">${esc(e.message)}</p>`; }
+    return t;
+  } catch (e) { if (el.isConnected) el.innerHTML = `<p class="pozn">${esc(e.message)}</p>`; return null; }
+}
+
+// „Pojedu tímhle spojem“: hráč vybere zastávku, kde vystoupí, a hra venku ho tímhle spojem provede
+function vyberVystup(t, o, z) {
+  const iz = t.zastavky.findIndex(s => s.n === o.zastavka);
+  const dalsi = t.zastavky.map((s, i) => ({ s, i })).filter(({ i }) => i > (iz < 0 ? 0 : iz));
+  if (!dalsi.length) { ui.hlaska('Tenhle spoj už dál nejede.'); return; }
+  ui.otevri(`<h2>${odznak(o.linka, o.druh)} Kde vystoupíš?</h2><p class="smer">Nastupuješ: <b>${esc(jmeno(o.zastavka || z.n))}</b> v ${hhmm(o.cas)}</p>
+    <div class="volby">${dalsi.map(({ s, i }) => `<button data-v="${i}"><span class="cas">${hhmm(s.prij || s.odj)}</span><b>${esc(jmeno(s.n))}</b></button>`).join('')}</div>
+    <button class="druhe" data-a="zpet">Zpět</button>`, el => {
+    el.querySelector('[data-a=zpet]').onclick = () => tabule(z);
+    el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
+      const a = t.zastavky[iz < 0 ? 0 : iz], c = t.zastavky[+b.dataset.v];
+      ui.otevri(`<h2>Pojedeš ${odznak(o.linka, o.druh)}</h2>
+        <ol class="cesta"><li><b>${hhmm(o.cas)}</b> nastoupíš: ${esc(jmeno(a.n))}</li><li><b>${hhmm(c.prij || c.odj)}</b> vystoupíš: ${esc(jmeno(c.n))}</li></ol>
+        <p class="tip">Hra venku tě dovede na zastávku, ohlásí příjezd spoje a upozorní tě, kdy vystoupit. Nezapomeň na jízdenku.</p>
+        <button class="hlavni" data-a="jedu">Jedu! (hra venku)</button><button class="druhe" data-a="zpet">Vybrat jinou zastávku</button>`, el2 => {
+        el2.querySelector('[data-a=zpet]').onclick = () => vyberVystup(t, o, z);
+        el2.querySelector('[data-a=jedu]').onclick = () => {
+          const P = svet.proj, usek = { pesky: false, z: a.n, do: c.n, zLat: a.lat, zLon: a.lon, doLat: c.lat, doLon: c.lon, odj: o.cas, prij: c.prij || c.odj,
+            zp: o.zpozdeni ?? null, linka: o.linka, nazev: o.linka, druh: o.druh, smer: o.smer, trip: o.trip, nast: o.nastupiste || '', g: '', pr: 6 };
+          mapa.trasy = []; aktTrasa = null;
+          venku.jedSpojem({ odj: o.cas, prij: usek.prij, prestupy: 0, useky: [usek] }, { x: P.x(c.lon), y: P.y(c.lat), n: c.n });
+        };
+      });
+    });
+  });
 }
 
 function infoMisto(p) {
@@ -136,9 +164,13 @@ async function tabule(z) {
       ${pojem('nastupiste')}`, el => el.querySelectorAll('tr[data-i]').forEach(r => r.onclick = () => {
       const o = j.odjezdy[+r.dataset.i];
       ui.otevri(`<h2>${odznak(o.linka, o.druh)} směr ${esc(jmeno(o.smer))}</h2><p class="smer">Odjezd ze zastávky ${esc(jmeno(z.n))} v ${hhmm(o.cas)}${o.nastupiste ? `, nástupiště ${esc(o.nastupiste)}` : ''}</p>
+        <button class="hlavni" data-a="pojedu" hidden>🚌 Pojedu tímhle spojem</button>
         <div id="trasa-spoje"><p class="pozn">Načítám trasu…</p></div><button class="druhe" data-a="zpet">Zpět na odjezdy</button>`, el2 => el2.querySelector('[data-a=zpet]').onclick = () => { mapa.trasy = []; aktTrasa = null; tabule(z); });
       panel.classList.add('nizky');
-      trasaSpoje(o.trip, $('trasa-spoje'), o.zastavka);
+      trasaSpoje(o.trip, $('trasa-spoje'), o.zastavka).then(t => {
+        const b = obsah.querySelector('[data-a=pojedu]'); if (!t || !b || o.cas < Date.now() - 60_000) return;
+        b.hidden = false; b.onclick = () => vyberVystup(t, o, z);
+      });
     }));
   } catch (e) {
     if (mapa.vybrano && mapa.vybrano.z === z) ui.otevri(`<h2>${esc(jmeno(z.n))}</h2><p class="pozn">${esc(e.message)} Zkus to za chvíli.</p>`);
