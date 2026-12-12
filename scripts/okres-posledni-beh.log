@@ -1,17 +1,17 @@
--rw-r--r-- 1 runner runner 955512554 Dec 11 21:54 cz.pbf
+-rw-r--r-- 1 runner runner 955561296 Dec 12 05:43 cz.pbf
 okres Kutná Hora: 1 plocha/y
 okres Kolín: 1 plocha/y
 oblast uložena: 2 ploch
-total 1125036
-drwxr-xr-x  2 runner runner      4096 Dec 11 21:55 .
-drwxrwxrwt 14 root   root        4096 Dec 11 21:49 ..
--rw-r--r--  1 runner runner 955512554 Dec 11 21:54 cz.pbf
--rw-r--r--  1 runner runner  15884886 Dec 11 21:55 filtr.pbf
--rw-r--r--  1 runner runner    361347 Dec 11 21:54 hranice.geojson
--rw-r--r--  1 runner runner    394399 Dec 11 21:54 hranice.pbf
--rw-r--r--  1 runner runner    360527 Dec 11 21:54 oblast.geojson
--rw-r--r--  1 runner runner 160993258 Dec 11 21:55 okres.geojsonseq
--rw-r--r--  1 runner runner  18500590 Dec 11 21:55 okres.pbf
+total 1125092
+drwxr-xr-x  2 runner runner      4096 Dec 12 05:44 .
+drwxrwxrwt 14 root   root        4096 Dec 12 05:39 ..
+-rw-r--r--  1 runner runner 955561296 Dec 12 05:43 cz.pbf
+-rw-r--r--  1 runner runner  15884900 Dec 12 05:44 filtr.pbf
+-rw-r--r--  1 runner runner    361347 Dec 12 05:43 hranice.geojson
+-rw-r--r--  1 runner runner    394399 Dec 12 05:43 hranice.pbf
+-rw-r--r--  1 runner runner    360527 Dec 12 05:43 oblast.geojson
+-rw-r--r--  1 runner runner 160993401 Dec 12 05:44 okres.geojsonseq
+-rw-r--r--  1 runner runner  18502302 Dec 12 05:44 okres.pbf
 bbox [ 49.6886, 14.7225, 50.1645, 15.5435 ]
 načteno 331422 prvků OSM, 168504 mapových prvků
 hotovo: 1082 dlaždic (největší 172 kB), přehled 484 kB, celkem 20.5 MB, 1110 míst, 504 obcí, 894 zastávek
