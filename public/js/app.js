@@ -96,6 +96,8 @@ async function svezt(v) {
     const posun = (ui.vyska() - 70) / 2 / mapa.cam.s;
     mapa.cam.x += (q.x - mapa.cam.x) * 0.12; mapa.cam.y += (q.y + posun - mapa.cam.y) * 0.12;
   };
+  { const q = mapa.polohy.find(x => x.v.id === v.id) || provoz.polohy(Date.now()).find(x => x.v.id === v.id);
+    if (q) { mapa.cam.x = q.x; mapa.cam.y = q.y + (ui.vyska() - 70) / 2 / mapa.cam.s; } }   // hned k vozidlu, pak plynule s ním
   rekniNahlas(`Vítej na palubě. ${DRUH[v.druh]} ${v.linka}, směr ${jmeno(t.smer)}.`);
   vykresliJizdu(true);
   jizda.timer = setInterval(() => vykresliJizdu(false), 2000);
