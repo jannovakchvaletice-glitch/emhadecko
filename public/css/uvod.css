@@ -22,7 +22,8 @@ h3{font-size:24px;margin-bottom:var(--m2)}
 .tl:active{transform:translate(2px,3px);box-shadow:none}
 .hero{display:grid;grid-template-columns:1.05fr 1fr;gap:var(--m6);align-items:center;padding:var(--m4) 0 var(--m6)}
 .hero p.podtitul{font-size:19px;margin:0 0 var(--m5)}
-.hero .tlacitka{display:flex;gap:var(--m3);flex-wrap:wrap;align-items:center}
+.hero .tlacitka{display:grid;grid-template-columns:1fr 1fr;gap:var(--m3);max-width:440px;margin-bottom:var(--m5)}
+.hero .tlacitka .tl{display:flex;align-items:center;justify-content:center;min-height:56px;padding:var(--m2) var(--m3);font-size:19px;text-align:center}
 .hero small{display:block;margin-top:var(--m3);color:var(--seda);font-weight:700;font-size:14px}
 .karta{background:var(--karta);border:2px solid var(--hneda);border-radius:var(--r);box-shadow:var(--stin)}
 .obr{width:100%;height:auto;display:block}
