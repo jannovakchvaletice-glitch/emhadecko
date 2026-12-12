@@ -1,4 +1,23 @@
--rw-r--r-- 1 runner runner 955561296 Dec 12 06:09 cz.pbf
+-rw-r--r-- 1 runner runner 955561296 Dec 12 06:26 cz.pbf
+trať Roztoky u Jilemnice – Kolín: V41 (Sp 1806), 585 bodů
+koridory: 1
 okres Kutná Hora: 1 plocha/y
 okres Kolín: 1 plocha/y
-Hranice „Chvaletice“ v datech chybí. Nalezené názvy: okres Pardubice, okres Kolín, okres Kutná Hora
+Chvaletice: 1 plocha/y
+Kojice: 1 plocha/y
+trať Roztoky u Jilemnice – Kolín: přidáno
+oblast uložena: 1 ploch (ze 5)
+total 1162476
+drwxr-xr-x  2 runner runner      4096 Dec 12 06:27 .
+drwxrwxrwt 14 root   root        4096 Dec 12 06:23 ..
+-rw-r--r--  1 runner runner 955561296 Dec 12 06:26 cz.pbf
+-rw-r--r--  1 runner runner  19058244 Dec 12 06:27 filtr.pbf
+-rw-r--r--  1 runner runner    383591 Dec 12 06:26 hranice.geojson
+-rw-r--r--  1 runner runner    397116 Dec 12 06:26 hranice.pbf
+-rw-r--r--  1 runner runner     17383 Dec 12 06:26 koridor.geojson
+-rw-r--r--  1 runner runner    238030 Dec 12 06:26 oblast.geojson
+-rw-r--r--  1 runner runner 192568610 Dec 12 06:27 okres.geojsonseq
+-rw-r--r--  1 runner runner  22126240 Dec 12 06:27 okres.pbf
+bbox [ 49.6886, 14.7225, 50.5703, 15.6075 ]
+načteno 396947 prvků OSM, 200985 mapových prvků
+hotovo: 1776 dlaždic (největší 167 kB), přehled 554 kB, celkem 36.2 MB, 1945 míst, 578 obcí, 1035 zastávek
