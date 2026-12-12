@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, cloudflare]
-    paths: ['scripts/okres.mjs', 'scripts/hranice.mjs', 'scripts/lib/**', '.github/workflows/data.yml']
+    paths: ['scripts/okres.mjs', 'scripts/hranice.mjs', 'scripts/koridor.mjs', 'scripts/lib/**', '.github/workflows/data.yml']
   schedule:
     - cron: '17 3 1 * *'
 
@@ -19,10 +19,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # relace hranic v OpenStreetMap: okres Kutná Hora 441861, okres Kolín 441315, okres Pardubice 441234
-  # (z okresu Pardubice se berou jen obce Chvaletice a Kojice)
-  OKRES_RELACE: 'r441861 r441315 r441234'
-  OBLAST_NAZEV: 'okresy Kutná Hora a Kolín, Chvaletice a Kojice'
+  # relace hranic v OpenStreetMap: okres Kutná Hora 441861, okres Kolín 441315, obce Chvaletice 440323 a Kojice 440347
+  # (okres Pardubice); k tomu pás mapy podél trati Roztoky u Jilemnice – Kolín (scripts/koridor.mjs)
+  OKRES_RELACE: 'r441861 r441315 r440323 r440347'
+  OBLAST_NAZEV: 'okresy Kutná Hora a Kolín, Chvaletice, Kojice a trať Roztoky u Jilemnice – Kolín'
 
 jobs:
   data:
@@ -33,8 +33,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Nástroj osmium
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - name: Nástroj osmium a knihovny pro plochy
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          npm i --no-save --no-package-lock --no-audit --no-fund @turf/buffer@7 @turf/union@7 @turf/helpers@7 @turf/simplify@7
       - name: Stažení a výřez dat OSM
         run: |
           set -eo pipefail
@@ -45,7 +47,8 @@ jobs:
             ls -la cz.pbf
             osmium getid -r -t cz.pbf $OKRES_RELACE -o hranice.pbf
             osmium export hranice.pbf --geometry-types=polygon -o hranice.geojson
-            node $GITHUB_WORKSPACE/scripts/hranice.mjs hranice.geojson oblast.geojson "okres Kutná Hora" "okres Kolín" "Chvaletice|8" "Kojice|8"
+            node $GITHUB_WORKSPACE/scripts/koridor.mjs koridor.geojson
+            node $GITHUB_WORKSPACE/scripts/hranice.mjs hranice.geojson oblast.geojson "okres Kutná Hora" "okres Kolín" "Chvaletice|8" "Kojice|8" "soubor:koridor.geojson"
             osmium extract -p oblast.geojson -s smart cz.pbf -o okres.pbf
             osmium tags-filter okres.pbf nwr/highway nwr/railway nwr/waterway nwr/natural nwr/landuse nwr/leisure nwr/building nwr/amenity nwr/shop nwr/office nwr/historic nwr/tourism nwr/public_transport nwr/man_made=tower n/place -o filtr.pbf
             osmium export filtr.pbf -f geojsonseq -o okres.geojsonseq
@@ -60,7 +63,7 @@ jobs:
         run: |
           git config user.name "emhadecko-data"
           git config user.email "actions@users.noreply.github.com"
-          git add scripts/okres-posledni-beh.log
+          git add scripts/okres-posledni-beh.log scripts/koridor-trasa.json
           git add public/data/okres || true
           if git diff --cached --quiet; then echo "Beze změn."; exit 0; fi
           git commit -m "Mapová data okresů: aktualizace z OpenStreetMap"
