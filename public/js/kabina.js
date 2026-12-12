@@ -1,0 +1,235 @@
+// Pohled z kabiny („Svézt se → Z kabiny“) a režim „Řídit“: kreslená cesta před vozidlem v jednoduché perspektivě,
+// skutečné příští zastávky a pokyny řidiče. Vozidlo jede samo podle skutečné polohy (Transitous) a jízdního řádu;
+// rychlost a kroky v zastávce (otevřít / zavřít dveře) se odvozují z času, ne ze skutečných dveří.
+import { decode } from './geo.js';
+import { jmeno, hhmm, esc } from './cesta.js';
+
+const KROKY = ['Jízda', 'Zastavit', 'Otevřít dveře', 'Zavřít dveře', 'Odjet'];
+export { KROKY };
+
+// trasa spoje ve světových metrech, kumulativní délka a poloha zastávek na trase
+export function pripravTrasu(t, P) {
+  let raw = [];
+  try { raw = decode(t.g, t.pr).map(q => [P.x(q[1]), P.y(q[0])]); } catch { /* bez tvaru */ }
+  const pts = [];
+  for (const p of raw) { const l = pts[pts.length - 1]; if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.5) pts.push(p); }
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const T = { pts, cum, delka: cum[cum.length - 1] || 0 };
+  T.zs = (t.zastavky || []).filter(z => Number.isFinite(z.lat)).map(z => ({ ...z, s: polohaNaTrase(T, P.x(z.lon), P.y(z.lat)).s }));
+  return T;
+}
+export function bodNa(T, s) {
+  s = Math.max(0, Math.min(T.delka, s));
+  let lo = 0, hi = T.cum.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T.cum[m] <= s) lo = m; else hi = m; }
+  const a = T.pts[lo], b = T.pts[hi] || a, seg = (T.cum[hi] - T.cum[lo]) || 1, f = (s - T.cum[lo]) / seg;
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+}
+// průmět bodu na trasu; s = vzdálenost od začátku trasy (volitelně hledá jen v okolí posledního úseku)
+export function polohaNaTrase(T, x, y, kolem = -1) {
+  const n = T.pts.length; let best = { s: 0, i: 0, d: Infinity };
+  const od = kolem < 0 ? 0 : Math.max(0, kolem - 30), doI = kolem < 0 ? n - 1 : Math.min(n - 1, kolem + 120);
+  for (let i = od; i < doI; i++) {
+    const [ax, ay] = T.pts[i], [bx, by] = T.pts[i + 1], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+    const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)), px = ax + dx * u, py = ay + dy * u;
+    const d = Math.hypot(x - px, y - py);
+    if (d < best.d) best = { s: T.cum[i] + Math.sqrt(L2) * u, i, d };
+  }
+  if (kolem >= 0 && best.d > 300) return polohaNaTrase(T, x, y, -1);
+  return best;
+}
+
+// pokyn řidiče podle polohy na trase a času (čistá funkce – testovatelná)
+export function pokynRidice({ vlak, s, stoji, prij, odj, zs, delka, now }) {
+  const dalsi = zs.find(z => z.s > s + 3), posledni = [...zs].reverse().find(z => z.s <= s + 3);
+  const naKonecne = delka - s < 40 || (!dalsi && delka - s < 60);
+  if (naKonecne) return { krok: 1, ikona: '🏁', text: 'Konečná', detail: 'Všichni cestující vystupují.' };
+  if (stoji) {
+    const tA = prij || now, tD = odj || tA + 30_000, dwell = Math.max(10_000, tD - tA);
+    const jmenoZ = posledni ? jmeno(posledni.n) : 'zastávka';
+    if (now - tA < dwell * 0.3) return { krok: 2, ikona: '🚪', text: vlak ? 'Uvolni dveře' : 'Otevři dveře', detail: vlak ? `${jmenoZ} – cestující otevírají dveře tlačítkem.` : `${jmenoZ} – nejdřív nech lidi vystoupit.` };
+    if (tD - now < Math.max(8_000, dwell * 0.25)) return { krok: 3, ikona: '🚪', text: 'Zavři dveře', detail: vlak ? 'Čekej na pokyn výpravčího k odjezdu.' : 'Zkontroluj, že nikdo nestojí ve dveřích.' };
+    return { krok: 2, ikona: '👥', text: 'Nástup a výstup', detail: vlak ? 'Cestující nastupují. Odjezd podle jízdního řádu.' : 'Cestující nastupují a ukazují jízdenky.' };
+  }
+  if (posledni && s - posledni.s < 90 && s > 5) return { krok: 4, ikona: vlak ? '🟢' : '↩️', text: 'Odjezd', detail: vlak ? 'Návěstidlo ukazuje volno – rozjeď se.' : 'Dej blinkr vlevo, rozhlédni se a odjeď od zastávky.' };
+  const d = dalsi ? dalsi.s - s : Infinity;
+  if (dalsi && d <= 150) return { krok: 1, ikona: '🛑', text: `Zastav: ${jmeno(dalsi.n)}`, detail: vlak ? 'Zastav u nástupiště.' : 'Zastav těsně u obrubníku zastávky.' };
+  if (dalsi && d <= 450) return { krok: 0, ikona: '⚠️', text: `Za ${Math.round(d / 50) * 50} m zastávka`, detail: vlak ? `${jmeno(dalsi.n)} – začni brzdit.` : `${jmeno(dalsi.n)} – zpomal a zapni blinkr vpravo.` };
+  return { krok: 0, ikona: vlak ? '🚦' : '➡️', text: vlak ? 'Návěstidlo: volno' : 'Jeď po trase', detail: dalsi ? `Příští zastávka ${jmeno(dalsi.n)} za ${d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 10) * 10 + ' m'}.` : 'Jeď podle jízdního řádu.' };
+}
+
+// deterministická „náhoda“ pro stromy a domy podél trati (stejné místo = stejný strom)
+const hash = k => { let h = (k * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822507) >>> 0; h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+
+export function vytvorKabinu({ svet, provoz, onPokyn }) {
+  let obal = null, cv = null, ctx = null, pokynEl = null, raf = 0, J = null, W = 0, H = 0, dpr = 1;
+
+  function vytvor() {
+    obal = document.createElement('div'); obal.id = 'kabina';
+    obal.innerHTML = '<canvas aria-label="Pohled z kabiny"></canvas><div class="kabina-pokyn" hidden></div><p class="kabina-pozn">Jede samo podle skutečné polohy a jízdního řádu.</p>';
+    document.body.appendChild(obal);
+    cv = obal.querySelector('canvas'); ctx = cv.getContext('2d'); pokynEl = obal.querySelector('.kabina-pokyn');
+  }
+  function start(v, t, ridit) {
+    if (!obal) vytvor();
+    J = { v, T: pripravTrasu(t, svet.proj), vlak: v.druh === 'vlak', ridit, s: null, i: -1, rychl: 0, sPosl: null, tPosl: 0, smer: null, pokyn: null, t };
+    obal.hidden = false; document.body.classList.add('v-kabine');
+    pokynEl.hidden = !ridit;
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(snimek);
+  }
+  function stop() { J = null; cancelAnimationFrame(raf); if (obal) obal.hidden = true; document.body.classList.remove('v-kabine'); }
+  const stav = () => (J && J.pokyn) || null;
+
+  function rozmer() {
+    const panel = document.getElementById('panel');
+    const spodek = panel && !panel.hidden ? panel.getBoundingClientRect().top - 8 : innerHeight;
+    const w = innerWidth, h = Math.max(160, spodek);
+    obal.style.height = h + 'px';
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    if (w !== W || h !== H) { W = w; H = h; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+  }
+
+  function snimek() {
+    raf = requestAnimationFrame(snimek);
+    if (!J) return;
+    rozmer();
+    const now = Date.now(), q = provoz.polohy(now).find(x => x.v.id === J.v.id);
+    if (q && J.T.pts.length > 1) {
+      const r = polohaNaTrase(J.T, q.x, q.y, J.i); J.i = r.i;
+      if (J.s == null || Math.abs(r.s - J.s) > 400) J.s = r.s; else J.s += (r.s - J.s) * 0.2;
+      if (J.sPosl == null) { J.sPosl = r.s; J.tPosl = now; }
+      else if (now - J.tPosl > 500) { const v = (r.s - J.sPosl) / ((now - J.tPosl) / 1000); J.rychl = J.rychl * 0.7 + Math.max(0, Math.min(45, v)) * 0.3; J.sPosl = r.s; J.tPosl = now; }
+      if (q.stoji) J.rychl *= 0.9;
+      J.q = q;
+    }
+    if (J.s == null) { kresliPrazdno(); return; }
+    const p = pokynRidice({ vlak: J.vlak, s: J.s, stoji: !!(J.q && J.q.stoji), prij: J.q && J.q.usek && J.q.usek.prij, odj: J.q && J.q.dalsi && J.q.dalsi.odj, zs: J.T.zs, delka: J.T.delka, now });
+    if (!J.pokyn || J.pokyn.text !== p.text) { J.pokyn = p; if (J.ridit) { pokynEl.innerHTML = `<span class="ik">${p.ikona}</span><div><b>${esc(p.text)}</b><small>${esc(p.detail)}</small></div>`; if (onPokyn) onPokyn(p); } }
+    kresli();
+  }
+
+  function kresliPrazdno() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#cfe9fb'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#4a3628'; ctx.font = '800 16px Nunito, system-ui'; ctx.textAlign = 'center'; ctx.fillText('Čekám, až se spoj rozjede…', W / 2, H / 2);
+  }
+
+  function kresli() {
+    const T = J.T, s = J.s, vlak = J.vlak;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const hor = Math.round(H * 0.36), F = W * 0.95, z0 = 5, vyska = vlak ? 3.2 : 2.6, palubka = Math.max(54, H * 0.17);
+    // směr jízdy (plynule)
+    const a = bodNa(T, s), b = bodNa(T, s + 20);
+    let fx = b[0] - a[0], fy = b[1] - a[1]; const fl = Math.hypot(fx, fy) || 1; fx /= fl; fy /= fl;
+    if (J.smer) { fx = J.smer[0] * 0.8 + fx * 0.2; fy = J.smer[1] * 0.8 + fy * 0.2; const l = Math.hypot(fx, fy) || 1; fx /= l; fy /= l; }
+    J.smer = [fx, fy];
+    const rx = -fy, ry = fx;
+    const lok = ([wx, wy]) => { const dx = wx - a[0], dy = wy - a[1]; return [dx * rx + dy * ry, dx * fx + dy * fy]; };
+    const proj = (x, z, y = 0) => [W / 2 + x * F / (z + z0), hor + (vyska - y) * F / (z + z0)];
+    const meritko = z => F / (z + z0);
+    // obloha, kopce, země
+    ctx.fillStyle = '#cfe9fb'; ctx.fillRect(0, 0, W, hor + 2);
+    ctx.fillStyle = '#b9d8a3';
+    ctx.beginPath(); ctx.moveTo(0, hor + 1);
+    for (let x = 0; x <= W; x += 20) ctx.lineTo(x, hor - 6 - 8 * Math.sin((x + s * 0.02) / 60) - 5 * Math.sin((x - s * 0.01) / 23));
+    ctx.lineTo(W, hor + 1); ctx.fill();
+    ctx.fillStyle = vlak ? '#b7d39a' : '#e9dfc0'; ctx.fillRect(0, hor, W, H - hor);
+    // body trasy před vozidlem
+    const S = [];
+    for (let d = 0; d <= 1400 && s + d <= T.delka; d += d < 150 ? 3 : d < 500 ? 8 : 20) { const [x, z] = lok(bodNa(T, s + d)); if (z > 0.4) S.push([x, z, s + d]); }
+    // silnice / kolejový svršek jako pás
+    const pas = (sirka, barva, okraj) => {
+      if (S.length < 2) return;
+      const L = [], R = [];
+      for (let i = 0; i < S.length; i++) {
+        const p = S[i], q2 = S[Math.min(S.length - 1, i + 1)], p0 = S[Math.max(0, i - 1)];
+        let dx = q2[0] - p0[0], dz = q2[1] - p0[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+        L.push(proj(p[0] - dz * sirka / 2, p[1] + dx * sirka / 2)); R.push(proj(p[0] + dz * sirka / 2, p[1] - dx * sirka / 2));
+      }
+      ctx.beginPath(); L.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); for (let i = R.length - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]); ctx.closePath();
+      ctx.fillStyle = barva; ctx.fill(); if (okraj) { ctx.strokeStyle = okraj; ctx.lineWidth = 1.5; ctx.stroke(); }
+    };
+    const cara = (x0, barva, sirkaPx, carky) => {
+      ctx.strokeStyle = barva; ctx.lineCap = 'round';
+      for (let i = 1; i < S.length; i++) {
+        const [xa, za, sa] = S[i - 1], [xb, zb] = S[i];
+        if (carky && Math.floor(sa / 6) % 2) continue;
+        const pa = proj(xa + x0, za), pb = proj(xb + x0, zb);
+        ctx.lineWidth = Math.max(0.6, sirkaPx * meritko(za) / 40); ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
+      }
+    };
+    if (vlak) {
+      pas(4.2, '#c9c0ae', '#a99f8c');
+      for (const [x, z, sw] of S) { if (z > 140 || Math.round(sw) % 3) continue; const l = proj(x - 1.3, z), r = proj(x + 1.3, z); ctx.strokeStyle = '#8a6f52'; ctx.lineWidth = Math.max(1, meritko(z) * 0.22); ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(r[0], r[1]); ctx.stroke(); }
+      cara(-0.72, '#6b7385', 6); cara(0.72, '#6b7385', 6);
+    } else {
+      pas(7.5, '#fffbf0', '#cfc3a3');
+      cara(0, '#d9cfb3', 5, true);
+      pas(0.8, 'rgba(217,154,30,.55)');   // trasa linky
+    }
+    // objekty podél trasy: stromy, domy, zastávky – seřazené od nejvzdálenějších
+    const obj = [];
+    const k0 = Math.floor((s - 20) / 30), k1 = Math.floor((s + 900) / 30);
+    for (let k = k0; k <= k1; k++) {
+      const sw = k * 30; if (sw < 0 || sw > T.delka) continue;
+      const h1 = hash(k), h2 = hash(k + 7919), h3 = hash(k + 104729);
+      if (h3 < 0.25) continue;
+      const pa = bodNa(T, sw), pb = bodNa(T, sw + 5); let nx = -(pb[1] - pa[1]), ny = pb[0] - pa[0]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+      const strana = h1 < 0.5 ? -1 : 1, odst = (vlak ? 9 : 10) + h2 * 22;
+      const [x, z] = lok([pa[0] + nx * strana * odst, pa[1] + ny * strana * odst]);
+      if (z > 1) obj.push({ typ: h3 < 0.72 ? 'strom' : 'dum', x, z, h: h2 });
+    }
+    const dalsi = T.zs.find(zz => zz.s > s + 3);
+    for (const zz of T.zs) {
+      if (zz.s < s - 5 || zz.s > s + 1500) continue;
+      const pa = bodNa(T, zz.s), pb = bodNa(T, zz.s + 5); let nx = -(pb[1] - pa[1]), ny = pb[0] - pa[0]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+      const [x, z] = lok([pa[0] + nx * (vlak ? 3.2 : 5), pa[1] + ny * (vlak ? 3.2 : 5)]);
+      if (z > 0.8) obj.push({ typ: 'zastavka', x, z, n: zz.n, prij: zz.prij, dalsi: zz === dalsi });
+    }
+    obj.sort((p, q) => q.z - p.z);
+    for (const o of obj) {
+      const m = meritko(o.z), [sx, sy] = proj(o.x, o.z);
+      if (sx < -80 || sx > W + 80) continue;
+      if (o.typ === 'strom') {
+        ctx.fillStyle = '#8a6f52'; ctx.fillRect(sx - 0.25 * m, sy - 2.2 * m, 0.5 * m, 2.2 * m);
+        ctx.fillStyle = o.h < 0.5 ? '#8fc27a' : '#6fae5c'; ctx.strokeStyle = '#4a8a3a'; ctx.lineWidth = Math.max(0.5, m * 0.08);
+        ctx.beginPath(); ctx.arc(sx, sy - 3.4 * m, 1.9 * m, 0, 7); ctx.fill(); ctx.stroke();
+      } else if (o.typ === 'dum') {
+        const w = 6 * m, hh = 4 * m;
+        ctx.fillStyle = o.h < 0.5 ? '#e9a07a' : '#f0d9a8'; ctx.strokeStyle = '#6b4f3a'; ctx.lineWidth = Math.max(0.5, m * 0.1);
+        ctx.fillRect(sx - w / 2, sy - hh, w, hh); ctx.strokeRect(sx - w / 2, sy - hh, w, hh);
+        ctx.fillStyle = '#c2693a'; ctx.beginPath(); ctx.moveTo(sx - w / 2 - m * 0.4, sy - hh); ctx.lineTo(sx, sy - hh - 2.6 * m); ctx.lineTo(sx + w / 2 + m * 0.4, sy - hh); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#dff1ff'; ctx.fillRect(sx - w * 0.3, sy - hh * 0.7, w * 0.18, hh * 0.3); ctx.fillRect(sx + w * 0.12, sy - hh * 0.7, w * 0.18, hh * 0.3);
+      } else {
+        // zastávka: nástupiště / sloupek se značkou a cedulka s názvem
+        if (vlak) { ctx.fillStyle = '#bdb4a2'; const l = proj(o.x - 1, o.z, 0), r = proj(o.x + 2.5, o.z, 0); ctx.fillRect(l[0], l[1] - 0.6 * m, r[0] - l[0], 0.6 * m); }
+        ctx.fillStyle = '#6b7385'; ctx.fillRect(sx - 0.07 * m, sy - 3 * m, 0.14 * m, 3 * m);
+        ctx.fillStyle = vlak ? '#2f5d9e' : '#ffd84d'; ctx.strokeStyle = vlak ? '#fff' : '#2f8a4a'; ctx.lineWidth = Math.max(1, 0.12 * m);
+        ctx.beginPath(); if (vlak) ctx.rect(sx - 0.6 * m, sy - 3.6 * m, 1.2 * m, 0.7 * m); else ctx.arc(sx, sy - 3.2 * m, 0.45 * m, 0, 7); ctx.fill(); ctx.stroke();
+        if (m > 2.2 || o.dalsi) {
+          const fs = Math.max(10, Math.min(16, m * 0.9)); ctx.font = `800 ${fs}px Nunito, system-ui`;
+          const text = jmeno(o.n) + (o.prij ? ' · ' + hhmm(o.prij) : ''), tw = ctx.measureText(text).width + 12, ty = sy - 3.6 * m - fs - 6;
+          ctx.fillStyle = o.dalsi ? '#ffd84d' : '#fffbf0'; ctx.strokeStyle = '#6b4f3a'; ctx.lineWidth = 1.5;
+          const tx = Math.max(4, Math.min(W - tw - 4, sx - tw / 2));
+          ctx.beginPath(); ctx.roundRect(tx, ty, tw, fs + 8, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#4a3628'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(text, tx + 6, ty + (fs + 8) / 2 + 1);
+        }
+      }
+    }
+    // palubní deska
+    const py = H - palubka;
+    ctx.fillStyle = '#4a3628'; ctx.beginPath(); ctx.moveTo(0, py + 14); ctx.quadraticCurveTo(W / 2, py - 12, W, py + 14); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#9a8a7a'; ctx.lineWidth = 5;
+    if (!vlak) { ctx.beginPath(); ctx.arc(W * 0.3, H + 6, palubka * 0.75, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+    ctx.fillStyle = '#2b2b2b'; const lx = W * (vlak ? 0.5 : 0.62), lw = Math.min(170, W * 0.42);
+    ctx.beginPath(); ctx.roundRect(lx - lw / 2, py + 14, lw, 24, 5); ctx.fill();
+    ctx.fillStyle = '#ffd84d'; ctx.font = '800 13px Nunito, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`${J.v.linka} · ${Math.round(J.rychl * 3.6)} km/h`, lx, py + 27);
+    const zp = J.q && J.q.usek ? J.q.usek.zp : null;
+    ctx.fillStyle = zp >= 1 ? '#ff9a7a' : '#bfe3a0'; ctx.font = '800 12px Nunito, system-ui';
+    ctx.fillText(zp >= 1 ? `zpoždění +${zp} min` : zp === 0 ? 'jede včas' : '', lx, py + 48);
+  }
+
+  return { start, stop, stav, bezi: () => !!J };
+}

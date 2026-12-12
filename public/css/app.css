@@ -155,3 +155,17 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .qr-sdileni svg{display:block;width:100%;height:auto}
 .mala.sdilim{background:#eaf3e2;border-color:#3b6d11;color:#2f5d14}
 .led-tabule{background:#2b2b2b;color:#ffd84d;font:800 16px/1.2 Nunito,system-ui;border-radius:8px;padding:8px 10px;margin:4px 0 8px;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* pohled z kabiny a režim Řídit */
+#kabina{position:fixed;left:0;right:0;top:0;z-index:4;overflow:hidden;background:#cfe9fb}
+#kabina canvas{display:block}
+#kabina .kabina-pokyn{position:absolute;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));display:flex;gap:10px;align-items:center;background:#d9653b;color:#fff;border:2.5px solid var(--hneda);border-radius:16px;padding:8px 12px;box-shadow:var(--stin)}
+#kabina .kabina-pokyn .ik{font-size:30px;line-height:1}
+#kabina .kabina-pokyn b{display:block;font-size:18px}#kabina .kabina-pokyn small{display:block;font-size:13px;font-weight:700}
+#kabina .kabina-pozn{position:absolute;left:8px;bottom:4px;margin:0;font-size:10px;color:#e8dccb;font-weight:700}
+body.v-kabine #filtry,body.v-kabine #zoom,body.v-kabine #hlava{visibility:hidden}
+.prepinac{display:flex;gap:6px;margin:4px 0 8px}.prepinac button{flex:1;border:2px solid var(--hneda);border-radius:10px;background:var(--karta);font:800 14px Nunito;padding:6px;color:var(--ink)}
+.prepinac button.vybrano{background:var(--ink);color:#fff}
+.kroky-ridice{display:flex;gap:4px;list-style:none;padding:0;margin:6px 0;flex-wrap:wrap}
+.kroky-ridice li{border:1.5px solid var(--hneda);border-radius:8px;padding:3px 7px;font-weight:800;font-size:13px;counter-increment:k}
+.kroky-ridice li::before{content:counter(k) " "}
+.kroky-ridice li.ted{background:var(--acc);color:#fff;border-color:var(--acc)}
