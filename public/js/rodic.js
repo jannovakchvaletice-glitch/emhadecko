@@ -54,7 +54,8 @@ function vykresli() {
   if (stav.ja) body.push({ x: P.x(stav.ja.lon), y: P.y(stav.ja.lat), typ: 'ja', presnost: stav.ja.p });
   mapa.body = body;
   mapa.sledovany = v => !!stav?.spoj?.trip && v.id === stav.spoj.trip;
-  if (prvni && stav.ja) { prvni = false; mapa.prelet(P.x(stav.ja.lon), P.y(stav.ja.lat), 0.5); }
+  // poprvé rovnou na dítě (bez animace); střed posunutý nahoru nad panel se stavem
+  if (prvni && stav.ja) { prvni = false; const pan = $('panel').getBoundingClientRect().height || 240; Object.assign(mapa.cam, { s: 0.5, x: P.x(stav.ja.lon), y: P.y(stav.ja.lat) + pan / 2 / 0.5 }); }
 }
 
 async function nacti() {
