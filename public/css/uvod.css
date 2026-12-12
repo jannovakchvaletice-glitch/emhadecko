@@ -34,6 +34,10 @@ section{padding:34px 0}
 .dva{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .blok{padding:18px 20px}
 .blok ul{padding-left:20px;margin:8px 0}.blok li{margin:6px 0}
+.pravda{display:inline-block;background:#fff6d8;border:2px dashed #d9a12c;border-radius:12px;padding:6px 12px;font-weight:800;margin:0 0 16px}
+.skutecne{background:#fff1e6;border-color:var(--acc)}
+.skutecne h2{color:var(--acc)}
+.skutecne .velky{font-size:20px;margin:0 0 6px}
 .bezpeci{background:#eaf3e2;border-color:#3b6d11}
 .bezpeci h2{color:#2f5d14}
 .bezpeci .ikona{font-size:40px;line-height:1}
