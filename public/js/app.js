@@ -109,8 +109,8 @@ async function trasaSpoje(trip, el, odZastavky, vozidloId) {
     if (vozidloId) { const q = mapa.polohy.find(x => x.v.id === vozidloId); if (q) od = [q.x, q.y]; }
     else if (odZastavky) { const z = t.zastavky.find(s => s.n === odZastavky); if (z && Number.isFinite(z.lat)) od = [P.x(z.lon), P.y(z.lat)]; }
     const zbyva = aktTrasa ? rozdelTrasu(od) : (mapa.trasy = [], null);
-    const naMape = (zbyva || []).filter(([x, y]) => svet.naMape(x, y));
-    if (naMape.length > 1) mapa.ukazBody(naMape, ui.vyska());
+    // přiblížení mapy se nemění (hráč si ho nastavil sám); jen když je vozidlo schované pod panelem, mapa se posune
+    if (od) { const [, sy] = mapa.toScreen(od[0], od[1]), pan = innerHeight - ui.vyska(); if (sy > pan - 30 || sy < 120) mapa.prelet(od[0], od[1], mapa.cam.s, ui.vyska() - 120); }
     const now = Date.now();
     el.innerHTML = `<p class="smer">směr <b>${esc(jmeno(t.smer))}</b></p><ol class="zastavky-jizda">${t.zastavky.map(s => {
       const cas = s.odj || s.prij, minula = cas && cas < now - 60_000, zde = odZastavky && s.n === odZastavky;
