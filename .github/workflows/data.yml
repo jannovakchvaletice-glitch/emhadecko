@@ -46,7 +46,7 @@ jobs:
             osmium export hranice.pbf --geometry-types=polygon -o hranice.geojson
             node $GITHUB_WORKSPACE/scripts/hranice.mjs hranice.geojson oblast.geojson "okres Kutná Hora" "okres Kolín"
             osmium extract -p oblast.geojson -s smart cz.pbf -o okres.pbf
-            osmium tags-filter okres.pbf nwr/highway nwr/railway nwr/waterway nwr/natural nwr/landuse nwr/leisure nwr/building nwr/amenity nwr/shop nwr/office nwr/historic nwr/tourism nwr/public_transport n/place -o filtr.pbf
+            osmium tags-filter okres.pbf nwr/highway nwr/railway nwr/waterway nwr/natural nwr/landuse nwr/leisure nwr/building nwr/amenity nwr/shop nwr/office nwr/historic nwr/tourism nwr/public_transport nwr/man_made=tower n/place -o filtr.pbf
             osmium export filtr.pbf -f geojsonseq -o okres.geojsonseq
             ls -la
           } 2>&1 | tee -a $GITHUB_WORKSPACE/scripts/okres-posledni-beh.log

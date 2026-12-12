@@ -97,21 +97,94 @@ export function vytvorVenku({ mapa, svet, ui }) {
     if (!svet.bounds || me.x < svet.bounds.x0 - 3000 || me.x > svet.bounds.x1 + 3000 || me.y < svet.bounds.y0 - 3000 || me.y > svet.bounds.y1 + 3000) {
       ui.otevri(`<h2>Jsi mimo mapu</h2><p class="pozn">Hra venku zatím funguje jen v okresech Kutná Hora a Kolín.</p><button class="druhe" data-a="z">Zpět</button>`, el => el.querySelector('[data-a=z]').onclick = () => zobraz()); return;
     }
+    const dCil = vzd(me, cil);
+    if (dCil < 150) { ui.otevri(`<h2>Už jsi skoro tam</h2><p class="pozn">Cíl je od tebe jen ${Math.round(dCil)} m. Rozhlédni se kolem sebe.</p><button class="druhe" data-a="z">Zpět</button>`, el => el.querySelector('[data-a=z]').onclick = () => zobraz()); return; }
     const okoli = nejblizsi(svet, me, 1, 1500);
-    if (!okoli.length) { ui.otevri(`<h2>Žádná zastávka poblíž</h2><p class="pozn">Do 1,5 km od tebe není žádná zastávka.</p>`); return; }
+    if (!okoli.length) { nabidniPesky(cil, me, 'Do 1,5 km od tebe není žádná zastávka.'); return; }
     const start = okoli[0].z, chuze = chuzeMin(okoli[0].d);
     const cilVer = cil.vlastni ? nejblizsi(svet, cil, 1, 3000)[0]?.z : (() => { const [lat, lon] = P().ll(cil.x, cil.y); return { lat, lon }; })();
-    if (!cilVer) { ui.otevri(`<h2>U cíle není zastávka</h2><p class="pozn">Do 3 km od cíle není žádná zastávka.</p>`); return; }
+    if (!cilVer) { nabidniPesky(cil, me, 'U cíle není žádná zastávka.'); return; }
     let r;
-    try { r = await api.plan(start, cilVer, Date.now() + chuze * 60_000); } catch (e) { ui.otevri(`<h2>Spojení nenalezeno</h2><p class="pozn">${esc(e.message)}</p><button class="druhe" data-a="z">Zpět</button>`, el => el.querySelector('[data-a=z]').onclick = () => zobraz()); return; }
+    try { r = await api.plan(start, cilVer, Date.now() + chuze * 60_000); } catch (e) { nabidniPesky(cil, me, e.message); return; }
     const moznosti = r.spojeni.filter(s => s.odj >= Date.now() - 60_000).slice(0, 4);
-    if (!moznosti.length) { ui.otevri(`<h2>Teď nic nejede</h2><p class="pozn">V nejbližší době se tam veřejnou dopravou nedostaneš.</p>`); return; }
+    if (!moznosti.length) { nabidniPesky(cil, me, 'V nejbližší době tam nic nejede.'); return; }
+    // pěšky jako možnost, když je cíl blízko (odhad ze vzdušné vzdálenosti, skutečná trasa se najde po výběru)
+    const pesMin = chuzeMin(dCil * 1.3), prvniPrij = Math.min(...moznosti.map(s => s.prij));
+    const pesOk = dCil <= 2500, pesLepsi = pesOk && Date.now() + pesMin * 60_000 <= prvniPrij;
+    const pesBtn = pesOk ? `<button data-a="pesky" class="${pesLepsi ? 'doporuceno' : ''}"><span class="cas">🚶</span><b>Pěšky${pesLepsi ? ' – nejrychleji' : ''}</b><small>asi ${pesMin} min, bez jízdenky</small></button>` : '';
     ui.otevri(`<h2>Kam: ${esc(jmeno(cil.n))}</h2><p class="smer">Nejbližší zastávka: ${esc(jmeno(start.n))} (${chuze} min pěšky). Vyber spojení:</p>
-      <div class="volby">${moznosti.map((s, i) => `<button data-i="${i}"><span class="cas">${hhmm(s.useky.find(u => !u.pesky).odj)}</span><b>${s.useky.filter(u => !u.pesky).map(u => odznak(u.linka, u.druh)).join(' → ')}</b><small>v cíli ${hhmm(s.prij)}${s.prestupy ? `, ${s.prestupy}× přestup` : ''}</small></button>`).join('')}</div>
-      <button class="druhe" data-a="z">Zpět</button>`, el => {
+      <div class="volby">${pesLepsi ? pesBtn : ''}${moznosti.map((s, i) => `<button data-i="${i}"><span class="cas">${hhmm(s.useky.find(u => !u.pesky).odj)}</span><b>${s.useky.filter(u => !u.pesky).map(u => odznak(u.linka, u.druh)).join(' → ')}</b><small>v cíli ${hhmm(s.prij)}${s.prestupy ? `, ${s.prestupy}× přestup` : ''}</small></button>`).join('')}</div>
+      ${pesLepsi ? '' : pesBtn}<button class="druhe" data-a="z">Zpět</button>`, el => {
       el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => zacni(moznosti[+b.dataset.i], cil, me));
+      const pb = el.querySelector('[data-a=pesky]'); if (pb) pb.onclick = () => nabidniPesky(cil, me, null);
       el.querySelector('[data-a=z]').onclick = () => zobraz();
     });
+  }
+
+  /* ---------- pěšky: když spoj nejede, nebo je pěšky rychleji ---------- */
+  // Soukromí: místo, kde hráč stojí, i jeho vlastní místa (domov…) se posílají jen zaokrouhlená na ~200 m;
+  // k začátku modré trasy dovede hráče šipka přímo v telefonu.
+  async function nabidniPesky(cil, me, duvod) {
+    ui.otevri(`<h2>Hledám cestu pěšky…</h2><p class="smer">${duvod ? esc(duvod) : 'Počítám trasu.'}</p>`);
+    const [clat, clon] = P().ll(cil.x, cil.y);
+    const z = api.zaokrouhli(me.lat, me.lon), k = cil.vlastni ? api.zaokrouhli(clat, clon) : { lat: clat, lon: clon };
+    let t = null, chyba = '';
+    if (vzd(me, cil) > 7000) chyba = 'Cíl je moc daleko na cestu pěšky.';
+    else { try { t = (await api.pesky(z, k)).trasa; } catch (e) { chyba = e.message; } }
+    const zpet = el => { const b = el.querySelector('[data-a=z]'); if (b) b.onclick = () => zobraz(); };
+    if (!t) { ui.otevri(`<h2>${duvod ? 'Spojem to teď nejde' : 'Pěšky to nejde najít'}</h2>${duvod ? `<p class="pozn">${esc(duvod)}</p>` : ''}<p class="pozn">${esc(chyba || 'Pěší trasu se nepodařilo najít.')} Požádej dospělého, ať tě doveze.</p><button class="druhe" data-a="z">Zpět</button>`, zpet); return; }
+    const min = Math.max(1, Math.round(t.sekund / 60)), km = (t.metru / 1000).toFixed(1).replace('.', ',');
+    const daleko = min > 60;
+    const pts = bodyTrasy(t);
+    mapa.trasy = [{ pts, barva: C.modra, sirka: 6, carky: true, sipky: true }];
+    mapa.body = [{ ...cil, typ: 'cil', text: jmeno(cil.n) }, { ...me, typ: 'ja' }];
+    mapa.ukazBody([[me.x, me.y], ...pts.filter((_, i) => i % 5 === 0), [cil.x, cil.y]], 330);
+    ui.otevri(`<h2>${duvod ? 'Dnes to spojem nejde' : 'Pěšky do cíle'}</h2>${duvod ? `<p class="pozn">${esc(duvod)}</p>` : ''}
+      <p class="smer">Pěšky jsi tam za <b>${min} min</b> (${km} km).</p>
+      ${daleko ? '<p class="chyba">To je dlouhá cesta. Jdi jen s dospělým, nebo ať tě někdo doveze.</p>' : ''}
+      <p class="tip">Půjdeš po modré tečkované čáře. Před každou odbočkou ti řeknu, kam zahnout.</p>
+      <button class="hlavni" data-a="jdu">Jdu pěšky</button><button class="druhe" data-a="z">${duvod ? 'Najít spoj později' : 'Zpět'}</button>`, el => {
+      zpet(el); el.querySelector('[data-a=jdu]').onclick = () => zacniPesky(t, cil, me, pts);
+    });
+  }
+  function bodyTrasy(t) { try { return decode(t.g, t.pr).map(q => [P().x(q[1]), P().y(q[0])]); } catch { return []; } }
+
+  function zacniPesky(t, cil, me, pts) {
+    const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const blizkyIdx = (x, y) => { let bi = 0, bd = Infinity; pts.forEach(([px, py], i) => { const d = (px - x) ** 2 + (py - y) ** 2; if (d < bd) { bd = d; bi = i; } }); return bi; };
+    const kroky = t.kroky.map(k => { const b = bodXY(k.lat, k.lon); return { ...k, ...b, s: cum[blizkyIdx(b.x, b.y)] }; });
+    G = { pesky: { pts, cum, kroky, delka: cum[cum.length - 1] || t.metru, metru: t.metru, sekund: t.sekund }, cil: { ...cil }, jizdy: [], i: 0, faze: 'pesky', hlaseno: {}, timer: null };
+    mapa.trasy = [{ pts, barva: C.modra, sirka: 6, carky: true, sipky: true }];
+    mapa.body = [{ ...G.cil, typ: 'cil', text: jmeno(cil.n) }, ...(ja ? [{ ...ja, typ: 'ja' }] : [])];
+    mapa.sledovany = null; mapa.onFrame = null;
+    sleduj(); drzDisplej(); povolOznameni();
+    if (me) ja = ja || me;
+    rekni(`Jdeme pěšky do cíle, ${jmeno(cil.n)}. Jdi po modré čáře.`);
+    krok(true);
+  }
+  const OTOCKA = {
+    start: ['↑', 'vyraz'], rovne: ['↑', 'pokračuj rovně'], 'mirne-vlevo': ['↖', 'mírně doleva'], 'mirne-vpravo': ['↗', 'mírně doprava'],
+    vlevo: ['↰', 'zahni doleva'], vpravo: ['↱', 'zahni doprava'], 'ostre-vlevo': ['↶', 'ostře doleva'], 'ostre-vpravo': ['↷', 'ostře doprava'],
+  };
+  const zaokrM = m => m >= 100 ? Math.round(m / 50) * 50 : Math.max(10, Math.round(m / 10) * 10);
+  // kde na trase hráč je a co ho čeká
+  function stavPesky() {
+    const T = G.pesky; if (!ja) return null;
+    let bi = 0, bd = Infinity; T.pts.forEach(([x, y], i) => { const d = (x - ja.x) ** 2 + (y - ja.y) ** 2; if (d < bd) { bd = d; bi = i; } });
+    const ujito = T.cum[bi], mimo = Math.sqrt(bd);
+    const dalsi = T.kroky.find(k => k.otocka !== 'start' && k.s > ujito + 5) || null;
+    return { ujito, mimo, zbyva: Math.max(0, T.delka - ujito), dalsi, doOtocky: dalsi ? dalsi.s - ujito : null, naZacatku: bi === 0 && mimo > 40 };
+  }
+  function krokPesky() {
+    const st = stavPesky(); if (!st) return;
+    if (vzd(ja, G.cil) < BLIZKO || (st.zbyva < 25 && st.mimo < 50)) { hotovo(true); return; }
+    const k = st.dalsi, id = k ? k.s : 'x';
+    if (k && st.mimo < 60) {
+      const [, slovo] = OTOCKA[k.otocka] || OTOCKA.rovne, ul = k.ulice ? ` do ulice ${k.ulice}` : '';
+      if (st.doOtocky <= 60 && st.doOtocky > 20 && !G.hlaseno['p60' + id]) { G.hlaseno['p60' + id] = 1; rekni(`Za ${zaokrM(st.doOtocky)} metrů ${slovo}${ul}.`); }
+      if (st.doOtocky <= 15 && !G.hlaseno['p0' + id]) { G.hlaseno['p0' + id] = 1; rekni(`Teď ${slovo}${ul}.`); vibruj([200, 100, 200]); oznam(`Teď ${slovo}`, k.ulice || 'Jdi po modré čáře.', 'pesky'); }
+    }
+    if (st.mimo > 70 && Date.now() - (G.mimoHlaseno || 0) > 60_000) { G.mimoHlaseno = Date.now(); rekni('Jsi mimo modrou čáru. Vrať se na ni.'); vibruj(400); }
   }
 
   /* ---------- průběh cesty ---------- */
@@ -173,6 +246,7 @@ export function vytvorVenku({ mapa, svet, ui }) {
   // hlavní krok podle polohy a času
   function krok(prekresli) {
     if (!G) return;
+    if (G.faze === 'pesky') { if (ja) krokPesky(); if (G) obrazovka(!prekresli); return; }
     const j = jizda(), now = Date.now();
     if (G.faze === 'nazast' && j) {
       const d = ja ? vzd(ja, j.zXY) : null;
@@ -228,13 +302,14 @@ export function vytvorVenku({ mapa, svet, ui }) {
     obrazovka();
   }
 
-  function hotovo() {
-    const nove = U.odznaky(['venku']); U.pridejBody(50);
+  function hotovo(pesky) {
+    pesky = pesky === true || !!(G && G.pesky);
+    const nove = U.odznaky([pesky ? 'pesky' : 'venku']), body = pesky ? 20 : 50; U.pridejBody(body);
     rekni('Jsi v cíli. Výborně!'); vibruj([200, 100, 200]);
     const cil = G.cil;
     ukonci(true);
-    ui.otevri(`<h2>Jsi v cíli! 🎉</h2><p class="hvezdy">★★★</p><p class="smer">+50 bodů za cestu naostro – ${esc(jmeno(cil.n))}.</p>
-      ${nove.length ? '<p class="odznak-novy">Nový odznak: Cestovatel naostro</p>' : ''}<button class="hlavni" data-a="ok">Hotovo</button>`, el => el.querySelector('[data-a=ok]').onclick = () => zobraz());
+    ui.otevri(`<h2>Jsi v cíli! 🎉</h2><p class="hvezdy">★★★</p><p class="smer">+${body} bodů za cestu ${pesky ? 'pěšky' : 'naostro'} – ${esc(jmeno(cil.n))}.</p>
+      ${nove.length ? `<p class="odznak-novy">Nový odznak: ${pesky ? 'Pěšák' : 'Cestovatel naostro'}</p>` : ''}<button class="hlavni" data-a="ok">Hotovo</button>`, el => el.querySelector('[data-a=ok]').onclick = () => zobraz());
   }
 
   /* ---------- obrazovky ---------- */
@@ -243,7 +318,7 @@ export function vytvorVenku({ mapa, svet, ui }) {
     const j = jizda(), f = G.faze;
     const kroky = ['nazast', 'cekej', 'prijizdi', 'jedes', 'vystupuj'];
     const k = f === 'docile' ? 5 : kroky.indexOf(f);
-    const tecky = [0, 1, 2, 3, 4].map(i => `<span class="tecka ${i < k ? 'hotovo' : i === k ? 'ted' : ''}"></span>`).join('');
+    const tecky = G.pesky ? '<span class="pesi-stitek">🚶 pěšky</span>' : [0, 1, 2, 3, 4].map(i => `<span class="tecka ${i < k ? 'hotovo' : i === k ? 'ted' : ''}"></span>`).join('');
     const hlava = `<div class="venku-hlava">${tecky}<button class="mala" data-a="hlas">${U.data().nastaveni.hlas ? '🔊' : '🔇'}</button><button class="mala" data-a="konec">Ukončit</button></div>`;
     let h = '';
     if (f === 'nazast') {
@@ -279,6 +354,21 @@ export function vytvorVenku({ mapa, svet, ui }) {
     } else if (f === 'vystupuj') {
       h = `<div class="vystup-alarm"><h2>Příští zastávka je tvoje!</h2><p><b>${esc(jmeno(j.do))}</b></p><p>${j.druh === 'vlak' ? 'Vezmi si věci a jdi ke dveřím. Až vlak zastaví, otevři dveře tlačítkem. Na zastávce na znamení zmáčkni tlačítko u dveří včas.' : 'Zmáčkni tlačítko STOP a připrav se u dveří. Vystup, až autobus zastaví.'}</p></div>
         ${pojem('zastavka_na_znameni')}<button class="hlavni" data-a="vystoupil">Vystoupil(a) jsem</button>`;
+    } else if (f === 'pesky') {
+      const st = stavPesky(), T = G.pesky;
+      if (!st) h = `<div class="pesi-pokyn"><span class="pesi-sipka">…</span><div><b>Čekám na polohu</b><small>Povol polohu v prohlížeči.</small></div></div>`;
+      else if (st.mimo > 40 && (st.naZacatku || st.mimo > 70)) {
+        const sx = smer(ja, { x: T.pts[0][0], y: T.pts[0][1] }), cilBod = st.naZacatku ? { x: T.pts[0][0], y: T.pts[0][1] } : null;
+        const s2 = cilBod ? sx : null;
+        h = `<div class="pesi-pokyn"><span class="pesi-sipka" style="transform:rotate(${s2 ? s2.deg : 0}deg)">↑</span><div><b>${st.naZacatku ? 'Dojdi na modrou čáru' : 'Vrať se na modrou čáru'}</b><small>${st.naZacatku ? `asi ${zaokrM(st.mimo)} m směrem na ${sx.slovo}` : `jsi ${zaokrM(st.mimo)} m mimo trasu`}</small></div></div>`;
+      } else if (st.dalsi) {
+        const [zn, slovo] = OTOCKA[st.dalsi.otocka] || OTOCKA.rovne;
+        h = `<div class="pesi-pokyn"><span class="pesi-sipka">${zn}</span><div><b>Za ${zaokrM(st.doOtocky)} m ${slovo.replace('zahni ', '')}</b><small>${st.dalsi.ulice ? `ulice ${esc(st.dalsi.ulice)}` : 'jdi po modré čáře'}</small></div></div>`;
+      } else h = `<div class="pesi-pokyn"><span class="pesi-sipka">🏁</span><div><b>Rovně až do cíle</b><small>${esc(jmeno(G.cil.n))}</small></div></div>`;
+      const zb = st ? st.zbyva : T.delka;
+      h += `<div class="pesi-cisla"><div><b>${zb >= 1000 ? (zb / 1000).toFixed(1).replace('.', ',') + ' km' : zaokrM(zb) + ' m'}</b><small>zbývá</small></div><div><b>${chuzeMin(zb)} min</b><small>pěšky</small></div></div>
+        <p class="tip">${['Přecházej jen na přechodu a rozhlédni se vlevo, vpravo a znovu vlevo.', 'Dívej se kolem sebe, ne do telefonu – co dál, ti řeknu nahlas.', 'Kde není chodník, jdi po levé straně proti autům.'][Math.floor(Date.now() / 20000) % 3]}</p>
+        <button class="druhe" data-a="cil">Už jsem v cíli</button>`;
     } else if (f === 'docile') {
       const d = ja ? vzd(ja, G.cil) : null, s = ja ? smer(ja, G.cil) : null;
       h = `<div class="velka"><div class="sipka" style="transform:rotate(${s ? s.deg : 0}deg)">↑</div><div><h2>Dojdi do cíle</h2><p class="smer"><b>${esc(jmeno(G.cil.n))}</b></p>
@@ -291,6 +381,7 @@ export function vytvorVenku({ mapa, svet, ui }) {
     }
     G.posledniH = h;
     ui.otevri(hlava + `<div id="venku-obsah">${h}</div>`, el => { vazby(el); ui.oznac('venku-' + f); });
+    if (ja && f === 'pesky' && !jenAktualizace) { const st = stavPesky(); mapa.ukazBody([[ja.x, ja.y], st && st.dalsi ? [st.dalsi.x, st.dalsi.y] : [G.cil.x, G.cil.y]], ui.vyska()); }
     if (ja && (f === 'nazast' || f === 'docile' || f === 'jedes')) mapa.ukazBody([[ja.x, ja.y], f === 'docile' ? [G.cil.x, G.cil.y] : f === 'jedes' ? [j.doXY.x, j.doXY.y] : [j.zXY.x, j.zXY.y]], ui.vyska());
     if (f === 'cekej') aktualizujCas();
   }
@@ -303,7 +394,7 @@ export function vytvorVenku({ mapa, svet, ui }) {
     on('nastoupil', nastoupil);
     on('ujel', () => { const c = G.cil; ukonci(true); planuj(c); });
     on('vystoupil', dalsiUsek);
-    on('cil', hotovo);
+    on('cil', () => hotovo());
   }
   const confirmKonec = () => true;
 

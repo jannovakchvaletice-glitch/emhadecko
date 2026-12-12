@@ -48,6 +48,16 @@ export const POI = {
   kostel: ['Kostel', '#9a7a4a', 'M12 2v5M10 4h4M6 21V12l6-5 6 5v9zM10 21v-4h4v4'],
   pamatka: ['Památka', '#b0874a', 'M4 21h16M6 21V9h12v12M6 9l6-5 6 5M10 21v-5h4v5'],
   muzeum: ['Muzeum', '#b0874a', 'M3 9l9-5 9 5zM5 10v9M19 10v9M9 10v9M15 10v9M3 20h18'],
+  cukrarna: ['Cukrárna / kavárna', '#e86a9a', 'M7 10a5 5 0 0 1 10 0zM7 10l5 11 5-11'],
+  restaurace: ['Restaurace', '#c2693a', 'M7 3v18M5 3v5a2 2 0 0 0 4 0V3M16 3c-2 2-2 7 0 8v10'],
+  lekarna: ['Lékárna', '#2f9a5a', 'M12 3a9 9 0 1 0 .1 0zM12 8v8M8 12h8'],
+  hasici: ['Hasiči', '#d2452a', 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-2 1-4 3-6 0 2 1 3 2 3 0-3 0-5 1-8z'],
+  policie: ['Policie', '#2f5d9e', 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z'],
+  park: ['Park', '#4a8a3a', 'M12 3a5 5 0 0 1 5 5 4 4 0 0 1-2 7H9a4 4 0 0 1-2-7 5 5 0 0 1 5-5zM12 15v6'],
+  rozhledna: ['Rozhledna / vyhlídka', '#8a6a4a', 'M9 21l2-14h2l2 14M8 7h8M10 3h4v4h-4M9.5 14h5'],
+  zoo: ['Zoo / zvířata', '#c98a2a', 'M7 8a2 2 0 1 0 .1 0zM12 5a2 2 0 1 0 .1 0zM17 8a2 2 0 1 0 .1 0zM8 17c0-4 8-4 8 0 0 3-8 3-8 0z'],
 };
+// pořadí důležitosti: při oddálené mapě se ukážou nejdřív místa, kam děti jezdí nejčastěji
+export const POI_PORADI = ['nadrazi', 'skola', 'zoo', 'koupaliste', 'muzeum', 'pamatka', 'hriste', 'kino', 'divadlo', 'nemocnice', 'rozhledna', 'park', 'sportoviste', 'cukrarna', 'knihovna', 'skolka', 'obchod', 'lekarna', 'hasici', 'restaurace', 'posta', 'urad', 'policie', 'kostel'];
 const P2D = new Map();
 export const iconPath = t => { let p = P2D.get(t); if (!p) P2D.set(t, p = new Path2D(POI[t][2])); return p; };

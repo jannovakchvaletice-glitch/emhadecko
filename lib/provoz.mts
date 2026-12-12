@@ -248,3 +248,62 @@ export function normalizePlan(raw: any): Spojeni[] {
   }
   return out.sort((a, b) => a.prij - b.prij || b.odj - a.odj);
 }
+
+/* ---------- pěší trasa (v5/plan, jen chůze) ---------- */
+// Transitous u kroků chůze vrací ulici a tvar, ale směr odbočení jen jako „CONTINUE“ – odbočky se proto
+// počítají z tvaru trasy: úhel mezi směrem na konci jedné ulice a na začátku další.
+export type Otocka = 'start' | 'rovne' | 'mirne-vlevo' | 'mirne-vpravo' | 'vlevo' | 'vpravo' | 'ostre-vlevo' | 'ostre-vpravo';
+export interface PesiKrok { ulice: string; metru: number; otocka: Otocka; lat: number; lon: number }
+export interface PesiTrasa { metru: number; sekund: number; g: string; pr: number; kroky: PesiKrok[] }
+
+export function pesiUrl(z: [number, number], k: [number, number], cas: number) {
+  return `${TRANSITOUS}v5/plan?fromPlace=${z[0]},${z[1]}&toPlace=${k[0]},${k[1]}&time=${encodeURIComponent(new Date(cas).toISOString())}` +
+    `&directModes=WALK&transitModes=WALK&maxDirectTime=5400&numItineraries=1&language=cs`;
+}
+const smerovka = (a: [number, number], b: [number, number]) =>
+  Math.atan2((b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180), b[0] - a[0]) * 180 / Math.PI;   // 0 = sever, 90 = východ
+// směr na konci / začátku úseku: bod ~15 m od zlomu, aby drobné zalomení chodníku nemátlo
+function smerKonec(p: [number, number][], odKonce: boolean): number | null {
+  if (p.length < 2) return null;
+  const pts = odKonce ? [...p].reverse() : p, a = pts[0];
+  let b = pts[1];
+  for (const q of pts.slice(1)) { b = q; if (distM(a, q) >= 15) break; }
+  const s = smerovka(a, b);
+  return odKonce ? (s + 180) % 360 : s;
+}
+export function otockaZUhlu(d: number): Otocka {
+  const u = ((d + 540) % 360) - 180;          // -180…180, kladné = doprava
+  const a = Math.abs(u), s = u > 0 ? 'vpravo' : 'vlevo';
+  if (a < 25) return 'rovne';
+  if (a < 60) return `mirne-${s}` as Otocka;
+  if (a < 135) return s as Otocka;
+  return `ostre-${s}` as Otocka;
+}
+export function normalizePesky(raw: any): PesiTrasa | null {
+  const d = raw?.direct?.[0]; const l = d?.legs?.find((x: any) => x.mode === 'WALK'); if (!l) return null;
+  // sloučit po sobě jdoucí kroky stejné ulice (bezejmenné = „cesta“)
+  const useky: { ulice: string; metru: number; pts: [number, number][] }[] = [];
+  for (const s of l.steps || []) {
+    const ulice = String(s.streetName || '').trim();
+    let pts: [number, number][] = []; try { pts = decode(String(s.polyline?.points || ''), Number(s.polyline?.precision || 6)); } catch { /* bez tvaru */ }
+    const posl = useky[useky.length - 1];
+    if (posl && (posl.ulice === ulice || +s.distance < 8)) { posl.metru += +s.distance || 0; posl.pts.push(...pts); }
+    else useky.push({ ulice, metru: +s.distance || 0, pts });
+  }
+  const kroky: PesiKrok[] = [];
+  useky.forEach((u, i) => {
+    if (!u.pts.length) return;
+    let otocka: Otocka = 'start';
+    if (i > 0) {
+      const a = smerKonec(useky[i - 1].pts, true), b = smerKonec(u.pts, false);
+      otocka = a == null || b == null ? 'rovne' : otockaZUhlu(b - a);
+    }
+    const [lat, lon] = u.pts[0];
+    // rovně do jiné ulice s krátkým předchozím úsekem nemá smysl hlásit zvlášť – sloučit
+    const prev = kroky[kroky.length - 1];
+    if (prev && otocka === 'rovne' && !u.ulice) { prev.metru += u.metru; return; }
+    kroky.push({ ulice: u.ulice, metru: Math.round(u.metru), otocka, lat: +lat.toFixed(6), lon: +lon.toFixed(6) });
+  });
+  return { metru: Math.round(+l.distance || kroky.reduce((a, k) => a + k.metru, 0)), sekund: Math.round(+d.duration || +l.duration || 0),
+    g: String(l.legGeometry?.points || ''), pr: Number(l.legGeometry?.precision || 6), kroky };
+}

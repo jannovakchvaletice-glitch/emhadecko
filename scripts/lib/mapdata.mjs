@@ -39,23 +39,31 @@ export const POI_TYPES = ['skola', 'skolka', 'divadlo', 'kino', 'obchod', 'nadra
 
 export function poiType(t) {
   if (!t) return null;
-  const a = t.amenity, s = t.shop, l = t.leisure;
+  const a = t.amenity, s = t.shop, l = t.leisure, tu = t.tourism;
   if (a === 'school') return 'skola';
   if (a === 'kindergarten') return 'skolka';
   if (a === 'theatre') return 'divadlo';
   if (a === 'cinema') return 'kino';
-  if (/^(supermarket|convenience|bakery|books|toys|greengrocer|general)$/.test(s || '')) return 'obchod';
   if (/^(station|halt)$/.test(t.railway || '') && t.public_transport !== 'platform') return 'nadrazi';
-  if (a === 'hospital' || a === 'clinic') return 'nemocnice';
+  if (a === 'hospital' || a === 'clinic' || a === 'doctors' || a === 'dentist') return 'nemocnice';
+  if (a === 'pharmacy') return 'lekarna';
+  if (a === 'fire_station') return 'hasici';
+  if (a === 'police') return 'policie';
+  if (a === 'ice_cream' || a === 'cafe' || /^(confectionery|pastry|chocolate)$/.test(s || '')) return 'cukrarna';
+  if (a === 'restaurant' || a === 'fast_food') return 'restaurace';
+  if (/^(supermarket|convenience|bakery|books|toys|greengrocer|general|department_store|mall|variety_store|chemist|stationery|sports|butcher)$/.test(s || '')) return 'obchod';
   if (a === 'townhall' || t.office === 'government') return 'urad';
   if (a === 'post_office') return 'posta';
   if (a === 'library') return 'knihovna';
   if (l === 'playground') return 'hriste';
-  if (/^(sports_centre|stadium|ice_rink)$/.test(l || '')) return 'sportoviste';
-  if (l === 'water_park' || (l === 'swimming_pool' && t.access !== 'private')) return 'koupaliste';
+  if (/^(sports_centre|stadium|ice_rink|pitch|track)$/.test(l || '')) return 'sportoviste';
+  if (l === 'water_park' || l === 'bathing_place' || (l === 'swimming_pool' && t.access !== 'private')) return 'koupaliste';
+  if (/^(zoo|theme_park|aquarium)$/.test(tu || '') || t.attraction === 'animal' || l === 'farm') return 'zoo';
+  if (tu === 'viewpoint' || (t.man_made === 'tower' && t['tower:type'] === 'observation')) return 'rozhledna';
   if (a === 'place_of_worship') return 'kostel';
-  if (t.tourism === 'museum') return 'muzeum';
-  if (/^(castle|monument|ruins|fort)$/.test(t.historic || '') || t.tourism === 'attraction') return 'pamatka';
+  if (tu === 'museum' || tu === 'gallery') return 'muzeum';
+  if (/^(castle|monument|ruins|fort|manor)$/.test(t.historic || '') || tu === 'attraction') return 'pamatka';
+  if (l === 'park' || l === 'garden' && t.access !== 'private') return 'park';
   return null;
 }
 // bez názvu má smysl jen u hřiště (jinak by mapa byla plná anonymních bodů)

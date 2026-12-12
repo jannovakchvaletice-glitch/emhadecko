@@ -33,6 +33,12 @@ test('třídění prvků OSM', () => {
 test('typy míst', () => {
   assert.equal(poiType({ amenity: 'school' }), 'skola');
   assert.equal(poiType({ amenity: 'kindergarten' }), 'skolka');
+  assert.equal(poiType({ amenity: 'ice_cream' }), 'cukrarna');
+  assert.equal(poiType({ amenity: 'fire_station' }), 'hasici');
+  assert.equal(poiType({ leisure: 'park' }), 'park');
+  assert.equal(poiType({ man_made: 'tower', 'tower:type': 'observation' }), 'rozhledna');
+  assert.equal(poiType({ tourism: 'zoo' }), 'zoo');
+  assert.equal(poiType({ leisure: 'garden', access: 'private' }), null);
   assert.equal(poiType({ railway: 'halt' }), 'nadrazi');
   assert.equal(poiType({ railway: 'station', public_transport: 'platform' }), null);
   assert.equal(poiType({ leisure: 'swimming_pool', access: 'private' }), null);

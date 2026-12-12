@@ -1,5 +1,5 @@
 // Mapa: kamera, vykreslení (podklad, obce, zastávky, místa, vozidla, trasy hry) a ovládání dotykem.
-import { C, patterns, POI, iconPath } from './styl.js';
+import { C, patterns, POI, POI_PORADI, iconPath } from './styl.js';
 
 const S_MIN = 0.008, S_MAX = 3;
 
@@ -173,13 +173,22 @@ export function vytvorMapu(cv, svet, provoz) {
     ctx.font = '800 12px Nunito, system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,251,240,.95)'; ctx.fillStyle = C.ink;
     ctx.strokeText(t, sx + 15, sy); ctx.fillText(t, sx + 15, sy);
   }
+  // místa: od středního přiblížení, menší ikony; aby se nepřekrývala, ukáže se v okolí jen to nejdůležitější
+  let poiSerazena = null;
   function drawPoi() {
-    const s = cam.s; if (s < 0.3) return;
-    for (const p of svet.poi) {
+    const s = cam.s; if (s < 0.12) return;
+    if (!poiSerazena || poiSerazena.zdroj !== svet.poi) {
+      const rank = t => { const i = POI_PORADI.indexOf(t); return i < 0 ? 99 : i; };
+      poiSerazena = Object.assign([...svet.poi].sort((a, b) => rank(a.t) - rank(b.t)), { zdroj: svet.poi });
+    }
+    const r = s < 0.3 ? 8 : 11, rozestup = s < 0.3 ? 22 : 26, obsazeno = [];
+    for (const p of poiSerazena) {
       const [sx, sy] = toScreen(p.x, p.y); if (!inView(sx, sy)) continue;
-      ikona(p.t, sx, sy);
+      if (obsazeno.some(([x, y]) => Math.abs(x - sx) < rozestup && Math.abs(y - sy) < rozestup)) continue;
+      obsazeno.push([sx, sy]);
+      ikona(p.t, sx, sy, r);
       if (s > 0.8) textVedle(p.n, sx, sy);
-      hitList.push({ typ: 'p', p, sx, sy, r: 14 });
+      hitList.push({ typ: 'p', p, sx, sy, r: r + 3 });
     }
   }
   function drawMoje() {
