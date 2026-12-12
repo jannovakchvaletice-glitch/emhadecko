@@ -148,3 +148,6 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #panel{max-height:58vh}
 #zdroje{font-size:10px;left:8px;text-align:center}
 }
+
+/* panel vozidla / spoje: nižší, aby nad ním byla vidět trasa na mapě */
+#panel.nizky{max-height:min(38vh,360px)}

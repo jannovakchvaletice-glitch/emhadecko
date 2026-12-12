@@ -20,7 +20,7 @@ const mapa = vytvorMapu($('mapa'), svet, provoz);
 const panel = $('panel'), obsah = $('obsah');
 let znacka = '', zalozka = 'mapa';
 const ui = {
-  otevri(html, po) { obsah.innerHTML = html; panel.hidden = false; panel.scrollTop = 0; znacka = ''; if (po) po(obsah); },
+  otevri(html, po) { panel.classList.remove('nizky'); obsah.innerHTML = html; panel.hidden = false; panel.scrollTop = 0; znacka = ''; if (po) po(obsah); },
   zavri() { panel.hidden = true; znacka = ''; },
   vyska: () => (panel.hidden ? 0 : panel.getBoundingClientRect().height) + 70,
   hlaska(t) { const h = $('hlaska'); h.textContent = t; h.hidden = false; clearTimeout(h._t); h._t = setTimeout(() => { h.hidden = true; }, 3500); },
@@ -70,6 +70,7 @@ function infoVozidlo(v, q) {
   ui.otevri(`<h2>${odznak(v.linka, v.druh)} ${DRUH[v.druh]} ${esc(nazev)}</h2><div id="voz-stav">${stavVozidla(q)}</div>
     <div id="trasa-spoje"><p class="pozn">Načítám celou trasu…</p></div>${pojem('zpozdeni')}`);
   ui.oznac('vozidlo-' + v.id);
+  panel.classList.add('nizky'); // nižší panel, aby byla nad ním vidět trasa, kudy spoj pojede
   trasaSpoje(v.id, $('trasa-spoje'), null, v.id);
 }
 // otevřený panel vozidla se obnovuje podle aktuální polohy (jinak by „další zastávka“ zastarala)
@@ -136,6 +137,7 @@ async function tabule(z) {
       const o = j.odjezdy[+r.dataset.i];
       ui.otevri(`<h2>${odznak(o.linka, o.druh)} směr ${esc(jmeno(o.smer))}</h2><p class="smer">Odjezd ze zastávky ${esc(jmeno(z.n))} v ${hhmm(o.cas)}${o.nastupiste ? `, nástupiště ${esc(o.nastupiste)}` : ''}</p>
         <div id="trasa-spoje"><p class="pozn">Načítám trasu…</p></div><button class="druhe" data-a="zpet">Zpět na odjezdy</button>`, el2 => el2.querySelector('[data-a=zpet]').onclick = () => { mapa.trasy = []; aktTrasa = null; tabule(z); });
+      panel.classList.add('nizky');
       trasaSpoje(o.trip, $('trasa-spoje'), o.zastavka);
     }));
   } catch (e) {
