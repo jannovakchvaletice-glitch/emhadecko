@@ -162,7 +162,7 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     ctx.fillStyle = vlak ? '#b7d39a' : '#e9dfc0'; ctx.fillRect(0, hor, W, H - hor);
     // body trasy před vozidlem
     const S = [];
-    for (let d = 0; d <= 1400 && s + d <= T.delka; d += d < 150 ? 3 : d < 500 ? 8 : 20) { const [x, z] = lok(bodNa(T, s + d)); if (z > 0.4) S.push([x, z, s + d]); }
+    for (let d = 0.5; d <= 1400 && s + d <= T.delka; d += d < 12 ? 0.5 : d < 150 ? 3 : d < 500 ? 8 : 20) { const [x, z] = lok(bodNa(T, s + d)); if (z > 0.25) S.push([x, z, s + d]); }
     // silnice / kolejový svršek jako pás
     const pas = (sirka, barva, okraj) => {
       if (S.length < 2) return;
