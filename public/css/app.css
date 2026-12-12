@@ -126,20 +126,20 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .odjezd{display:flex;align-items:center;gap:10px;margin:10px 0;padding:10px;border-radius:12px;background:#fff;border:2px solid var(--hneda)}
 .odjezd .linka{font-size:20px;padding:6px 10px}
 .velky-cas{margin-left:auto;font:400 36px/1 "Patrick Hand",system-ui;color:var(--acc)}
-.prijezd-scena{position:relative;height:130px;border-radius:16px;overflow:hidden;background:linear-gradient(#cfe9fb 0 60%,#a9a9b3 60% 82%,#d6d6dc 82%);margin-bottom:8px}
-.prijezd-scena .vuz{position:absolute;bottom:26px;left:-60%;width:58%;height:56px;border-radius:16px 22px 8px 8px;background:var(--bus);border:3px solid var(--hneda);animation:prijezd 2.2s ease-out forwards}
-.prijezd-scena .vuz.vlak{background:var(--vlak);width:80%;left:-85%}.prijezd-scena .vuz.mhd{background:var(--mhd)}
-.prijezd-scena .vuz span{position:absolute;left:10px;top:8px;background:#2b2b2b;color:#ffd84d;border-radius:5px;padding:3px 7px;font:800 13px Nunito;white-space:nowrap}
-.prijezd-scena .vuz::before,.prijezd-scena .vuz::after{content:"";position:absolute;bottom:-14px;width:24px;height:24px;border-radius:50%;background:#3a3a3a;border:4px solid #9aa3b8}
-.prijezd-scena .vuz::before{left:14%}.prijezd-scena .vuz::after{right:14%}
-.prijezd-scena .sloupek{position:absolute;right:18px;bottom:26px;width:34px;height:34px;border-radius:50%;background:#ffd84d;border:3px solid #fff;display:grid;place-items:center;font:800 16px Nunito;box-shadow:0 40px 0 -14px #6b7385}
-@keyframes prijezd{to{left:22%}}
-.prijezd-scena .vuz.vlak{animation-name:prijezd-vlak}@keyframes prijezd-vlak{to{left:6%}}
-.kontrola{font-weight:800;font-size:17px;line-height:2.1}
+.prijezd-scena{position:relative;height:130px;border-radius:16px;overflow:hidden;margin-bottom:8px;border:2px solid var(--hneda)}
+.prijezd-scena svg{display:block;width:100%;height:100%}
+.prijezd-scena .vuz-svg{transform:translateX(-240px);animation:prijezd-bus 2.4s ease-out forwards}
+.prijezd-scena.vlak .vuz-svg{transform:translateX(-340px);animation:prijezd-vlak 3.2s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes prijezd-bus{to{transform:translateX(90px)}}
+@keyframes prijezd-vlak{to{transform:translateX(30px)}}
+.jizdenka{background:#fff6d8;border:2px dashed #d9a12c;border-radius:14px;padding:10px 12px;margin:10px 0}
+.jizdenka p{margin:4px 0 0}
+.jizdenka-pruvodce details{background:#fffbf0;border:1.5px solid var(--hneda);border-radius:12px;padding:8px 12px;margin:6px 0}
+.jizdenka-pruvodce summary{font-weight:800;cursor:pointer}
 .vystup-alarm{background:var(--acc);color:#fff;border-radius:18px;padding:16px;text-align:center;animation:pulz 1s ease-in-out infinite alternate}
 .vystup-alarm h2{color:#fff;justify-content:center}
 @keyframes pulz{to{box-shadow:0 0 0 10px rgba(217,101,59,.25)}}
-@media (prefers-reduced-motion:reduce){.prijezd-scena .vuz{animation-duration:.01s}.vystup-alarm{animation:none}}
+@media (prefers-reduced-motion:reduce){.prijezd-scena .vuz-svg{animation-duration:.01s}.vystup-alarm{animation:none}}
 @media (max-width:560px){
 #hlava{right:12px}#hlava .maskot{width:42px;height:42px}#hlava h1{font-size:26px}
 #filtry{top:calc(106px + env(safe-area-inset-top));left:12px;right:12px;flex-direction:row;gap:6px}

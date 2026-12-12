@@ -8,6 +8,7 @@ import * as api from './api.js';
 import * as U from './ulozeni.js';
 import { POI, C } from './styl.js';
 import { POJMY, pojem } from './pojmy.js';
+import { pruvodceJizdenkou } from './jizdenky.js';
 import { decode } from './geo.js';
 import { esc, jmeno, hhmm } from './cesta.js';
 
@@ -26,7 +27,7 @@ const ui = {
   aktualni: () => znacka, oznac: z => { znacka = z; },
   prepni: z => prepni(z),
 };
-$('zavrit').onclick = () => { if (zalozka === 'mapa') { mapa.vybrano = null; mapa.trasy = []; } ui.zavri(); };
+$('zavrit').onclick = () => { if (zalozka === 'mapa') { mapa.vybrano = null; mapa.trasy = []; aktTrasa = null; } ui.zavri(); };
 
 const venku = vytvorVenku({ mapa, svet, ui });
 const hra = vytvorHru({ mapa, svet, ui, venku });
@@ -49,6 +50,7 @@ const odznak = (l, d) => `<span class="linka ${d}">${esc(l)}</span>`;
 const zpTxt = z => z == null ? '<span class="sede">bez údaje o zpoždění</span>' : z >= 1 ? `<span class="pozde">+${z} min</span>` : '<span class="vcas">včas</span>';
 
 function tapMapa(hit) {
+  aktTrasa = null;
   if (!hit) { mapa.vybrano = null; mapa.trasy = []; ui.zavri(); return; }
   if (hit.typ === 'v') { mapa.vybrano = { v: hit.v }; infoVozidlo(hit.v, hit.q); }
   else if (hit.typ === 'z') { mapa.vybrano = { z: hit.z }; mapa.trasy = []; tabule(hit.z); }
@@ -68,7 +70,7 @@ function infoVozidlo(v, q) {
   ui.otevri(`<h2>${odznak(v.linka, v.druh)} ${DRUH[v.druh]} ${esc(nazev)}</h2><div id="voz-stav">${stavVozidla(q)}</div>
     <div id="trasa-spoje"><p class="pozn">Načítám celou trasu…</p></div>${pojem('zpozdeni')}`);
   ui.oznac('vozidlo-' + v.id);
-  trasaSpoje(v.id, $('trasa-spoje'));
+  trasaSpoje(v.id, $('trasa-spoje'), null, v.id);
 }
 // otevřený panel vozidla se obnovuje podle aktuální polohy (jinak by „další zastávka“ zastarala)
 setInterval(() => {
@@ -77,16 +79,37 @@ setInterval(() => {
   const q = mapa.polohy.find(x => x.v.id === v.id);
   const el = $('voz-stav'); if (el) { const h = stavVozidla(q); if (el.innerHTML !== h) el.innerHTML = h; }
   const tr = $('trasa-spoje'); if (tr && q && q.usek) tr.querySelectorAll('li').forEach(li => li.classList.toggle('ted', li.dataset.n === q.usek.do));
+  if (q && aktTrasa && aktTrasa.id === v.id) rozdelTrasu([q.x, q.y]);
 }, 2000);
 
-// celá trasa spoje: zastávky s časy a čára na mapě
-async function trasaSpoje(trip, el, odZastavky) {
+// trasa vybraného spoje na mapě: ujetá část slabě, zbytek (kudy pojede) výrazně se šipkami
+let aktTrasa = null;
+function rozdelTrasu(odBodu) {
+  const t = aktTrasa; if (!t) return;
+  let k = 0;
+  if (odBodu) { let bd = Infinity; t.pts.forEach(([x, y], i) => { const d = (x - odBodu[0]) ** 2 + (y - odBodu[1]) ** 2; if (d < bd) { bd = d; k = i; } }); }
+  const ujeto = t.pts.slice(0, k + 1), zbyva = [...(odBodu ? [odBodu] : []), ...t.pts.slice(k + 1)];
+  mapa.trasy = [
+    ...(ujeto.length > 1 ? [{ pts: ujeto, barva: '#8f8170', sirka: 4, slaba: true }] : []),
+    ...(zbyva.length > 1 ? [{ pts: zbyva, barva: t.barva, sirka: 7, sipky: true }] : []),
+  ];
+  return zbyva;
+}
+
+// celá trasa spoje: zastávky s časy a čára na mapě (od vozidla, resp. od zastávky, kudy pojede)
+async function trasaSpoje(trip, el, odZastavky, vozidloId) {
   try {
     const t = await api.spoj(trip);
     if (!el.isConnected) return;
     const P = svet.proj; let pts = [];
     try { pts = decode(t.g, t.pr).map(q => [P.x(q[1]), P.y(q[0])]); } catch { /* bez tvaru */ }
-    mapa.trasy = pts.length > 1 ? [{ pts, barva: t.druh === 'vlak' ? C.vlak : t.druh === 'mhd' ? C.mhd : '#d99a1e', sirka: 5 }] : [];
+    aktTrasa = pts.length > 1 ? { id: vozidloId || trip, pts, barva: t.druh === 'vlak' ? C.vlak : t.druh === 'mhd' ? C.mhd : '#d99a1e' } : null;
+    let od = null;
+    if (vozidloId) { const q = mapa.polohy.find(x => x.v.id === vozidloId); if (q) od = [q.x, q.y]; }
+    else if (odZastavky) { const z = t.zastavky.find(s => s.n === odZastavky); if (z && Number.isFinite(z.lat)) od = [P.x(z.lon), P.y(z.lat)]; }
+    const zbyva = aktTrasa ? rozdelTrasu(od) : (mapa.trasy = [], null);
+    const naMape = (zbyva || []).filter(([x, y]) => svet.naMape(x, y));
+    if (naMape.length > 1) mapa.ukazBody(naMape, ui.vyska());
     const now = Date.now();
     el.innerHTML = `<p class="smer">směr <b>${esc(jmeno(t.smer))}</b></p><ol class="zastavky-jizda">${t.zastavky.map(s => {
       const cas = s.odj || s.prij, minula = cas && cas < now - 60_000, zde = odZastavky && s.n === odZastavky;
@@ -112,7 +135,7 @@ async function tabule(z) {
       ${pojem('nastupiste')}`, el => el.querySelectorAll('tr[data-i]').forEach(r => r.onclick = () => {
       const o = j.odjezdy[+r.dataset.i];
       ui.otevri(`<h2>${odznak(o.linka, o.druh)} směr ${esc(jmeno(o.smer))}</h2><p class="smer">Odjezd ze zastávky ${esc(jmeno(z.n))} v ${hhmm(o.cas)}${o.nastupiste ? `, nástupiště ${esc(o.nastupiste)}` : ''}</p>
-        <div id="trasa-spoje"><p class="pozn">Načítám trasu…</p></div><button class="druhe" data-a="zpet">Zpět na odjezdy</button>`, el2 => el2.querySelector('[data-a=zpet]').onclick = () => { mapa.trasy = []; tabule(z); });
+        <div id="trasa-spoje"><p class="pozn">Načítám trasu…</p></div><button class="druhe" data-a="zpet">Zpět na odjezdy</button>`, el2 => el2.querySelector('[data-a=zpet]').onclick = () => { mapa.trasy = []; aktTrasa = null; tabule(z); });
       trasaSpoje(o.trip, $('trasa-spoje'), o.zastavka);
     }));
   } catch (e) {
@@ -159,6 +182,7 @@ function ja() {
     <h3>Nastavení</h3>
     <label class="prepinac"><input type="checkbox" id="n-hlas" ${D.nastaveni.hlas ? 'checked' : ''}> Mluvené pokyny ve hře venku</label>
     <label class="prepinac"><input type="checkbox" id="n-rodic" ${D.nastaveni.rodic ? 'checked' : ''}> Připomínat, ať jedu s dospělým</label>
+    <h3>Jízdenky 🎫</h3>${pruvodceJizdenkou()}
     <h3>Slovníček</h3>${Object.values(POJMY).map(([n, t]) => `<details><summary>${esc(n)}</summary><p>${esc(t)}</p></details>`).join('')}
     <h3>Přenos do jiného zařízení</h3><p class="pozn">Postup je uložený jen tady. Kód si zkopíruj a vlož v jiném zařízení.</p>
     <button class="druhe" data-a="export">Zobrazit kód</button><button class="druhe" data-a="import">Vložit kód</button>
@@ -184,7 +208,23 @@ function ja() {
 for (const k of Object.keys(mapa.filtr)) { const b = $('f-' + k); b.onclick = () => { mapa.filtr[k] = !mapa.filtr[k]; b.setAttribute('aria-pressed', mapa.filtr[k]); }; }
 $('plus').onclick = () => mapa.zoom(1.6);
 $('minus').onclick = () => mapa.zoom(1 / 1.6);
-$('cely').onclick = () => mapa.fit();
+// domeček: přesun na moji polohu (zjistí ji jen telefon, nikam se neposílá); další klepnutí u mé polohy = celá mapa
+let uMe = false;
+$('cely').onclick = () => {
+  if (uMe) { uMe = false; mapa.fit(); return; }
+  if (!('geolocation' in navigator)) { ui.hlaska('Tohle zařízení neumí zjistit polohu.'); mapa.fit(); return; }
+  ui.hlaska('Hledám, kde jsi…');
+  navigator.geolocation.getCurrentPosition(p => {
+    const { latitude: lat, longitude: lon, accuracy } = p.coords, P = svet.proj, x = P.x(lon), y = P.y(lat);
+    if (!svet.naMape(x, y)) { mapa.ja = null; uMe = false; ui.hlaska('Jsi mimo mapu hry – ukazuji celou mapu.'); mapa.fit(); return; }
+    mapa.ja = { x, y, presnost: accuracy }; uMe = true;
+    mapa.prelet(x, y, Math.max(mapa.cam.s, 0.6));
+    $('hlaska').hidden = true;
+  }, () => { ui.hlaska('Polohu se nepodařilo zjistit. Povol ji v prohlížeči.'); mapa.fit(); },
+  { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+};
+// jakmile hráč s mapou pohne, další klepnutí na domeček zase hledá polohu
+$('mapa').addEventListener('pointerdown', () => { uMe = false; });
 setInterval(() => { $('pocet').textContent = mapa.stav || 'načítám…'; }, 1000);
 
 async function start() {

@@ -15,6 +15,7 @@ export function vytvorMapu(cv, svet, provoz) {
     vybrano: null,          // {v}|{z}|{p} – zvýraznění na mapě
     trasy: [],              // [{pts:[[x,y]…], barva, sirka, carky}] – trasy hry ve světových souřadnicích
     body: [],               // [{x, y, typ:'start'|'cil'|'ja'|'mez'|'moje', text, barva}]
+    ja: null,               // poloha hráče z tlačítka domečku {x, y, presnost} – jen v telefonu
     mojeMista: [],          // vlastní místa hráče [{x,y,nazev,ikona}]
     onTap: null,            // (hit, [wx, wy]) => true když klepnutí obsloužil
     onFrame: null,          // (now) => void – volá se každý snímek (např. hra venku)
@@ -106,7 +107,26 @@ export function vytvorMapu(cv, svet, provoz) {
       ctx.beginPath(); t.pts.forEach(([x, y], i) => { const [sx, sy] = toScreen(x, y); if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); });
       ctx.lineJoin = ctx.lineCap = 'round';
       ctx.strokeStyle = 'rgba(255,251,240,.95)'; ctx.lineWidth = (t.sirka || 6) + 5; ctx.setLineDash([]); ctx.stroke();
+      ctx.globalAlpha = t.slaba ? 0.45 : 1;
       ctx.strokeStyle = t.barva || C.acc; ctx.lineWidth = t.sirka || 6; ctx.setLineDash(t.carky ? [2, 10] : []); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+      if (t.sipky) sipky(t.pts);
+    }
+  }
+  // šipky ve směru jízdy po trase, zhruba každých 90 px obrazovky
+  function sipky(pts) {
+    let zbyva = 45;
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = C.hneda; ctx.lineWidth = 1.2;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = toScreen(...pts[i - 1]), [bx, by] = toScreen(...pts[i]);
+      const d = Math.hypot(bx - ax, by - ay); if (!d) continue;
+      let pos = zbyva;
+      while (pos <= d) {
+        const x = ax + (bx - ax) * pos / d, y = ay + (by - ay) * pos / d;
+        if (inView(x, y, 10)) { ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(by - ay, bx - ax)); ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(-4, -4.5); ctx.lineTo(-2, 0); ctx.lineTo(-4, 4.5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
+        pos += 90;
+      }
+      zbyva = pos - d;
     }
   }
   function drawObce() {
@@ -173,7 +193,7 @@ export function vytvorMapu(cv, svet, provoz) {
     }
   }
   function drawBody() {
-    for (const b of M.body) {
+    for (const b of M.ja ? [...M.body, { ...M.ja, typ: 'ja' }] : M.body) {
       const [sx, sy] = toScreen(b.x, b.y); if (!inView(sx, sy, 200)) continue;
       if (b.typ === 'ja') {
         ctx.fillStyle = 'rgba(62,124,177,.2)'; ctx.beginPath(); ctx.arc(sx, sy, Math.max(14, (b.presnost || 0) * cam.s), 0, 7); ctx.fill();
@@ -203,9 +223,11 @@ export function vytvorMapu(cv, svet, provoz) {
     const list = provoz.polohy(now); M.polohy = list;
     let n = 0;
     for (const q of list) {
-      if (!filtr[q.v.druh] && !(M.vybrano && M.vybrano.v && M.vybrano.v.id === q.v.id)) continue;
-      const [sx, sy] = toScreen(q.x, q.y); if (!inView(sx, sy)) continue; n++;
       const sel = (M.vybrano && M.vybrano.v && M.vybrano.v.id === q.v.id) || (M.sledovany && M.sledovany(q.v));
+      if (!filtr[q.v.druh] && !sel) continue;
+      // vozidlo mimo území s mapovým podkladem se ukáže, až na mapu vjede (sledovaný spoj hry venku vždy)
+      if (!sel && !svet.naMape(q.x, q.y)) continue;
+      const [sx, sy] = toScreen(q.x, q.y); if (!inView(sx, sy)) continue; n++;
       vozidloTvar(q.v.druh, sx, sy, q.a, sel);
       if (cam.s > 0.025 || sel) {
         const zp = q.usek ? q.usek.zp : 0;

@@ -1,5 +1,6 @@
 // Plánovací hra: úkol „dostaň se z A do B“ nad skutečným jízdním řádem.
 // Postup: zastávka → spoj z tabule odjezdů → zastávka výstupu → (přestup | pěšky do cíle) → vyhodnocení.
+import { jizdenkaTip } from './jizdenky.js';
 import * as api from './api.js';
 import * as U from './ulozeni.js';
 import { UROVNE, UKOLY, najdiMisto, ukolyZMist } from './ukoly.js';
@@ -242,7 +243,7 @@ export function vytvorHru({ mapa, svet, ui, venku }) {
       ${noveOz.length ? `<p class="odznak-novy">Nový odznak: ${noveOz.map(o => esc(ODZNAKY[o]?.[0] || o)).join(', ')}</p>` : ''}
       <ol class="cesta">${cesta}</ol>
       ${chyby.map(c => `<p class="chyba">${esc(c[0])}</p>`).join('')}${pochvaly.map(p => `<p class="pochvala">${esc(p)}</p>`).join('')}
-      ${vzorH}${pojmy.map(p => pojem(p, 'Připomeň si:')).join('') || pojem(UROVNE.find(l => l.id === u.uroven)?.pojmy.at(-1) || 'spoj')}
+      ${vzorH}${ok && S.kroky.length ? `<p class="smer"><b>Nezapomeň:</b> než do spoje nastoupíš, potřebuješ jízdenku.</p>${jizdenkaTip(S.kroky[0].druh)}` : ''}${pojmy.map(p => pojem(p, 'Připomeň si:')).join('') || pojem(UROVNE.find(l => l.id === u.uroven)?.pojmy.at(-1) || 'spoj')}
       <div class="tlacitka"><button class="druhe" data-a="znovu">Zkusit znovu</button><button class="hlavni" data-a="seznam">Další úkol</button></div>
       ${ok && S.kroky.length ? `<button class="druhe" data-a="venku">Vyzkoušet tuhle cestu naživo venku</button>` : ''}`, el => {
       el.querySelector('[data-a=znovu]').onclick = () => zacni(u);

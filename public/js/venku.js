@@ -1,6 +1,7 @@
 // Hra venku: skutečná cesta s živým vedením.
 // Na zastávku → čekej → přijíždí → jedeš → vystupuj → (přestup | do cíle) → hotovo.
 // Poloha hráče (GPS) zůstává jen v zařízení; na server jde jen zastávka, spoj a cíl (veřejné místo nebo nejbližší zastávka).
+import { jizdenkaTip, jizdenkaKontrola } from './jizdenky.js';
 import * as api from './api.js';
 import * as U from './ulozeni.js';
 import { decode } from './geo.js';
@@ -26,6 +27,19 @@ export function vytvorVenku({ mapa, svet, ui }) {
     try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'cs-CZ'; u.rate = 1; speechSynthesis.speak(u); } catch { /* bez hlasu */ }
   }
   const vibruj = p => { try { navigator.vibrate && navigator.vibrate(p); } catch { /* */ } };
+  // upozornění telefonu (i se zamčenou obrazovkou), jen když stránka není na očích – jinak stačí hlas a vibrace.
+  // Nic se neposílá na server: oznámení vytváří přímo telefon.
+  async function oznam(titulek, text, tag) {
+    try {
+      if (!('Notification' in window) || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
+      const r = await navigator.serviceWorker?.ready;
+      if (r) r.showNotification(titulek, { body: text, tag: 'emhadecko-' + tag, renotify: true, icon: '/icon-192.png', badge: '/icon-192.png', vibrate: [300, 150, 300] });
+      else new Notification(titulek, { body: text, tag: 'emhadecko-' + tag });
+    } catch { /* oznámení nepodporována */ }
+  }
+  function povolOznameni() {
+    try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch { /* */ }
+  }
   async function drzDisplej() {
     try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch { /* nepodporováno */ }
   }
@@ -113,7 +127,7 @@ export function vytvorVenku({ mapa, svet, ui }) {
     mapa.sledovany = v => G && G.jizdy[G.i] && (v.id === G.jizdy[G.i].trip || (G.vozidlo && v.id === G.vozidlo));
     let posl = 0;
     mapa.onFrame = now => { if (G && (G.faze === 'cekej' || (G.faze === 'jedes' && now - posl > 2000))) { posl = now; aktualizujCas(); } };
-    sleduj(); drzDisplej();
+    sleduj(); drzDisplej(); povolOznameni();
     if (me) ja = ja || me;
     G.timer = setInterval(obnovRealny, 30_000);
     rekni(`Jdeme na zastávku ${jmeno(jizdy[0].z)}.`);
@@ -162,12 +176,12 @@ export function vytvorVenku({ mapa, svet, ui }) {
     const j = jizda(), now = Date.now();
     if (G.faze === 'nazast' && j) {
       const d = ja ? vzd(ja, j.zXY) : null;
-      if (d != null && d < Math.max(BLIZKO, Math.min(80, (ja.presnost || 0)))) { G.faze = 'cekej'; rekni(`Jsi na zastávce. Počkej tady na ${DRUH[j.druh]} ${j.linka}.`); vibruj(200); obrazovka(); obnovRealny(); return; }
+      if (d != null && d < Math.max(BLIZKO, Math.min(80, (ja.presnost || 0)))) { G.faze = 'cekej'; rekni(`Jsi na zastávce. Počkej tady na ${DRUH[j.druh]} ${j.linka}.`); vibruj(200); oznam('Jsi na zastávce', `Počkej tady na ${DRUH[j.druh]} ${j.linka}.`, 'zastavka'); obrazovka(); obnovRealny(); return; }
     } else if (G.faze === 'jedes' && j) {
       const zb = zbyva();
       const casove = !j.zastavky && now > j.prij - 90_000;
       if ((zb <= 1 || casove) && !G.hlaseno['vystup' + G.i] && (now > (G.odjelZ || 0) + 20_000)) {
-        G.hlaseno['vystup' + G.i] = 1; G.faze = 'vystupuj'; vibruj([400, 200, 400, 200, 400]);
+        G.hlaseno['vystup' + G.i] = 1; G.faze = 'vystupuj'; vibruj([400, 200, 400, 200, 400]); oznam('Příští zastávka je tvoje!', `${jmeno(j.do)} – připrav se k výstupu.`, 'vystup');
         rekni(`Příští zastávka je tvoje. ${jmeno(j.do)}. Připrav se k výstupu.`); obrazovka(); return;
       }
     } else if (G.faze === 'vystupuj' && j) {
@@ -241,16 +255,20 @@ export function vytvorVenku({ mapa, svet, ui }) {
         <button class="druhe" data-a="jsem">Už jsem na zastávce</button>`;
     } else if (f === 'cekej') {
       h = `<div class="velka"><svg class="maskot" viewBox="0 0 80 80" aria-hidden="true"><use href="#maskot"/></svg><div><h2>Jsi na zastávce. Počkej tady.</h2>
-        <p class="smer">${j.nast ? `Stoupni si k nástupišti ${esc(j.nast)}, kousek od kraje.` : 'Stoupni si kousek od kraje chodníku.'}</p></div></div>
+        <p class="smer">${j.druh === 'vlak' ? `${j.nast ? `Jdi k nástupišti / koleji ${esc(j.nast)}. ` : ''}Stůj za vyznačenou čárou, dál od kraje nástupiště.` : j.nast ? `Stoupni si k nástupišti ${esc(j.nast)}, kousek od kraje.` : 'Stoupni si kousek od kraje chodníku.'}</p></div></div>
         <div class="odjezd">${odznak(j.linka, j.druh)} <span>směr <b>${esc(jmeno(j.smer))}</b></span><span class="velky-cas" id="odpocet">…</span></div>
         <p class="smer">${j.zp ? `<span class="pozde">zpoždění ${j.zp} min</span>` : j.zp === 0 ? '<span class="vcas">jede včas</span>' : ''} · odjezd ${hhmm(j.odj)}</p>
-        ${pojem(j.zp ? 'zpozdeni' : 'nastupiste')}`;
+        ${jizdenkaTip(j.druh)}${pojem(j.zp ? 'zpozdeni' : 'nastupiste')}`;
     } else if (f === 'prijizdi') {
-      vibruj([300, 150, 300]);
-      rekni(`Přijíždí tvůj ${DRUH[j.druh]}. Linka ${j.linka}, směr ${jmeno(j.smer)}. Zkontroluj číslo a směr.`);
-      h = `<div class="prijezd-scena" aria-hidden="true"><div class="vuz ${j.druh}"><span>${esc(j.linka)} · ${esc(jmeno(j.smer)).slice(0, 18)}</span></div><div class="sloupek">Z</div></div>
+      if (!jenAktualizace) {
+        vibruj([300, 150, 300]);
+        rekni(`Přijíždí tvůj ${DRUH[j.druh]}. Linka ${j.linka}, směr ${jmeno(j.smer)}. Zkontroluj číslo a směr.`);
+        oznam(`Přijíždí tvůj ${DRUH[j.druh]}!`, `${j.linka} směr ${jmeno(j.smer)} – zkontroluj číslo a směr.`, 'prijezd');
+      }
+      h = `${scena(j.druh, j.linka, jmeno(j.smer))}
         <h2>Přijíždí tvůj ${DRUH[j.druh]}!</h2><p>Než nastoupíš, zkontroluj:</p>
-        <ul class="kontrola"><li>číslo linky <b>${odznak(j.linka, j.druh)}</b></li><li>směr <b>${esc(jmeno(j.smer))}</b></li></ul>
+        <ul class="kontrola"><li>číslo linky <b>${odznak(j.linka, j.druh)}</b></li><li>směr <b>${esc(jmeno(j.smer))}</b></li><li>${jizdenkaKontrola(j.druh)}</li></ul>
+        <p class="tip">${j.druh === 'vlak' ? 'Počkej, až vlak úplně zastaví. Dveře se často otevírají tlačítkem – nejdřív nech lidi vystoupit.' : 'Nastupuj předními dveřmi, až autobus zastaví. Nejdřív nech lidi vystoupit.'}</p>
         <button class="hlavni" data-a="nastoupil">Nastoupil(a) jsem</button><button class="druhe" data-a="ujel">Ujel mi – najdi jiné spojení</button>`;
     } else if (f === 'jedes') {
       const zs = j.zastavky, zb = zbyva();
@@ -259,7 +277,7 @@ export function vytvorVenku({ mapa, svet, ui }) {
         <p class="tip">Sedni si, nebo se pevně drž. Před výstupem tě upozorním.</p>
         <button class="druhe" data-a="vystoupil">Už jsem vystoupil(a)</button>`;
     } else if (f === 'vystupuj') {
-      h = `<div class="vystup-alarm"><h2>Příští zastávka je tvoje!</h2><p><b>${esc(jmeno(j.do))}</b></p><p>Zmáčkni tlačítko STOP a připrav se u dveří. Vystup, až vozidlo zastaví.</p></div>
+      h = `<div class="vystup-alarm"><h2>Příští zastávka je tvoje!</h2><p><b>${esc(jmeno(j.do))}</b></p><p>${j.druh === 'vlak' ? 'Vezmi si věci a jdi ke dveřím. Až vlak zastaví, otevři dveře tlačítkem. Na zastávce na znamení zmáčkni tlačítko u dveří včas.' : 'Zmáčkni tlačítko STOP a připrav se u dveří. Vystup, až autobus zastaví.'}</p></div>
         ${pojem('zastavka_na_znameni')}<button class="hlavni" data-a="vystoupil">Vystoupil(a) jsem</button>`;
     } else if (f === 'docile') {
       const d = ja ? vzd(ja, G.cil) : null, s = ja ? smer(ja, G.cil) : null;
@@ -290,4 +308,39 @@ export function vytvorVenku({ mapa, svet, ui }) {
   const confirmKonec = () => true;
 
   return { zobraz, zCile: c => { ui.prepni('venku'); zobraz(c); }, bezi: () => !!G };
+}
+
+/* ---------- obrázek přijíždějícího spoje: autobus u sloupku zastávky, vlak u nástupiště ---------- */
+function scena(druh, linka, smer) {
+  const t = esc(`${linka} · ${String(smer || '').slice(0, 16)}`);
+  if (druh === 'vlak') return `<div class="prijezd-scena vlak" aria-hidden="true"><svg viewBox="0 0 360 130" preserveAspectRatio="xMidYMax slice">
+    <rect width="360" height="70" fill="#cfe9fb"/><rect y="70" width="360" height="60" fill="#c9c0ae"/>
+    <g fill="#8a6f52">${Array.from({ length: 24 }, (_, i) => `<rect x="${i * 16}" y="96" width="7" height="14" rx="1"/>`).join('')}</g>
+    <rect y="98" width="360" height="3" fill="#6b7385"/><rect y="106" width="360" height="3" fill="#6b7385"/>
+    <rect y="112" width="360" height="18" fill="#bdb4a2"/><rect y="112" width="360" height="3" fill="#f2f2f2"/>
+    <g transform="translate(300 18)"><rect x="-2" y="0" width="4" height="52" fill="#6b7385"/><rect x="-34" y="-2" width="68" height="20" rx="4" fill="#2f5d9e" stroke="#fff" stroke-width="2"/><text x="0" y="12" font-family="Nunito" font-weight="800" font-size="11" fill="#fff" text-anchor="middle">NÁSTUPIŠTĚ</text></g>
+    <g class="vuz-svg">
+      ${[0, 1, 2].map(i => `<g transform="translate(${i * 102} 0)"><rect x="4" y="44" width="96" height="50" rx="${i === 2 ? 14 : 5}" style="fill:var(--vlak)" stroke="#5a4632" stroke-width="3"/>
+        ${[0, 1, 2, 3].map(k => `<rect x="${12 + k * 21}" y="52" width="15" height="14" rx="3" fill="#dff1ff" stroke="#5a4632" stroke-width="1.5"/>`).join('')}
+        <rect x="${i === 2 ? 70 : 44}" y="52" width="16" height="36" rx="2" fill="#ffd84d" stroke="#5a4632" stroke-width="1.5"/>
+        <circle cx="24" cy="96" r="6" fill="#3a3a3a"/><circle cx="80" cy="96" r="6" fill="#3a3a3a"/></g>`).join('')}
+      <path d="M250 44 l10 -12 h16 l6 12" fill="none" stroke="#5a4632" stroke-width="2.5"/>
+      <rect x="208" y="70" width="88" height="14" rx="3" fill="#2b2b2b"/><text x="252" y="81" font-family="Nunito" font-weight="800" font-size="10" fill="#ffd84d" text-anchor="middle">${t}</text>
+      <circle cx="300" cy="86" r="3.5" fill="#fff6a8"/>
+    </g></svg></div>`;
+  const barva = druh === 'mhd' ? 'var(--mhd)' : 'var(--bus)';
+  return `<div class="prijezd-scena bus" aria-hidden="true"><svg viewBox="0 0 360 130" preserveAspectRatio="xMidYMax slice">
+    <rect width="360" height="78" fill="#cfe9fb"/><rect y="78" width="360" height="30" fill="#a9a9b3"/>
+    <g fill="#fff">${Array.from({ length: 9 }, (_, i) => `<rect x="${i * 44}" y="92" width="22" height="3"/>`).join('')}</g>
+    <rect y="108" width="360" height="22" fill="#d6d6dc"/><rect y="106" width="360" height="4" fill="#8f8f99"/>
+    <g transform="translate(318 30)"><rect x="-2" y="0" width="4" height="78" fill="#6b7385"/><circle cx="0" cy="2" r="15" fill="#ffd84d" stroke="#2f8a4a" stroke-width="4"/><text x="0" y="8" font-family="Nunito" font-weight="800" font-size="16" fill="#2f8a4a" text-anchor="middle">Z</text></g>
+    <g class="vuz-svg">
+      <rect x="10" y="36" width="190" height="62" rx="12" style="fill:${barva}" stroke="#5a4632" stroke-width="3"/>
+      <path d="M200 48 q6 0 6 10 v30" fill="none" stroke="#5a4632" stroke-width="3"/>
+      ${[0, 1, 2, 3, 4].map(k => `<rect x="${20 + k * 30}" y="44" width="24" height="20" rx="4" fill="#dff1ff" stroke="#5a4632" stroke-width="1.5"/>`).join('')}
+      <rect x="172" y="44" width="22" height="44" rx="3" fill="#dff1ff" stroke="#5a4632" stroke-width="1.5"/><line x1="183" y1="44" x2="183" y2="88" stroke="#5a4632" stroke-width="1.5"/>
+      <rect x="22" y="70" width="116" height="14" rx="3" fill="#2b2b2b"/><text x="80" y="81" font-family="Nunito" font-weight="800" font-size="10" fill="#ffd84d" text-anchor="middle">${t}</text>
+      <circle cx="50" cy="100" r="11" fill="#3a3a3a" stroke="#9aa3b8" stroke-width="4"/><circle cx="160" cy="100" r="11" fill="#3a3a3a" stroke="#9aa3b8" stroke-width="4"/>
+      <circle cx="198" cy="90" r="4" fill="#fff6a8"/>
+    </g></svg></div>`;
 }

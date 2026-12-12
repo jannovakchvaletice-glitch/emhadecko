@@ -28,6 +28,14 @@ export class Svet {
     this.obce = (poi.obce || []).map(([n, la, lo, k]) => ({ n, k, x: P.x(lo), y: P.y(la) }));
     this.stops = (st.st || []).map(([n, la, lo, d]) => ({ n, lat: la, lon: lo, d: String(d).split(','), x: P.x(lo), y: P.y(la) }));
     this.tileSet = new Set(this.meta.tiles);
+    this.maska = maskaUzemi(this.rawLines(ov.l, ['H']).H, this.bounds);
+  }
+
+  // leží bod (světové souřadnice) na území s mapovým podkladem? Vozidla mimo něj se nekreslí.
+  naMape(x, y) {
+    const m = this.maska; if (!m) return true;
+    const i = Math.floor((x - m.x0) / m.cell), j = Math.floor((y - m.y0) / m.cell);
+    return i >= 0 && j >= 0 && i < m.w && j < m.h && m.d[j * m.w + i] === 1;
   }
 
   // Path2D pro každou třídu; budovy rozdělené podle barvy střechy
@@ -46,8 +54,8 @@ export class Svet {
     }
     return out;
   }
-  rawLines(l) {
-    const P = this.proj, o = { r: [], M: [], T: [] };
+  rawLines(l, tridy = ['r', 'M', 'T']) {
+    const P = this.proj, o = Object.fromEntries(tridy.map(c => [c, []]));
     for (const c of Object.keys(o)) for (const s of l[c] || []) { try { o[c].push(decode(s).map(q => [P.x(q[1]), P.y(q[0])])); } catch { /* */ } }
     return o;
   }
@@ -111,6 +119,32 @@ export class Svet {
     }
     line('H', C.hranice, px(3), [px(10), px(7)]);
   }
+}
+
+// maska území z hranic okresů (uzavřené prstence) v mřížce ~200 m, o jednu buňku rozšířená:
+// po řádcích se spočítají průsečíky s hranicí a vyplní se úseky mezi nimi (pravidlo sudé–liché)
+const BUNKA = 200;
+export function maskaUzemi(prstence, b) {
+  if (!prstence || !prstence.length || !b) return null;
+  const x0 = b.x0 - 2000, y0 = b.y0 - 2000, w = Math.ceil((b.x1 - b.x0 + 4000) / BUNKA), h = Math.ceil((b.y1 - b.y0 + 4000) / BUNKA);
+  const raw = new Uint8Array(w * h);
+  for (let j = 0; j < h; j++) {
+    const y = y0 + (j + 0.5) * BUNKA, xs = [];
+    for (const r of prstence) for (let k = 0; k < r.length - 1; k++) {
+      const [ax, ay] = r[k], [bx, by] = r[k + 1];
+      if ((ay <= y) !== (by <= y)) xs.push(ax + (y - ay) / (by - ay) * (bx - ax));
+    }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const i0 = Math.max(0, Math.floor((xs[k] - x0) / BUNKA)), i1 = Math.min(w - 1, Math.floor((xs[k + 1] - x0) / BUNKA));
+      raw.fill(1, j * w + i0, j * w + i1 + 1);
+    }
+  }
+  const d = new Uint8Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (raw[j * w + i]) { for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const jj = j + dj, ii = i + di; if (jj >= 0 && ii >= 0 && jj < h && ii < w) d[jj * w + ii] = 1; } }
+  }
+  return { x0, y0, w, h, cell: BUNKA, d };
 }
 
 // meta, přehled, místa a zastávky vždy ověřit na serveru (při beze změny jen krátká odpověď 304), aby se nová data
