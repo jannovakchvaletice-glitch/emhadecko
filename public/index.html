@@ -3,58 +3,154 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>emhadecko – vlaky a autobusy v okresech Kutná Hora a Kolín</title>
-<meta name="description" content="Hra pro děti: naplánuj si cestu autobusem a vlakem v okresech Kutná Hora a Kolín a pak si ji opravdu projeď. Skutečné vlaky, autobusy a jízdní řád.">
+<title>emhadecko – hra, ve které se děti učí jezdit autobusem a vlakem</title>
+<meta name="description" content="Bezplatná hra pro děti od 6 do 14 let: naplánuj si cestu autobusem a vlakem po okresech Kutná Hora a Kolín na skutečném jízdním řádu a pak si ji opravdu projeď. Bez reklam, bez registrace.">
 <meta name="theme-color" content="#fbf3df">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="preload" href="/fonts/patrick-hand-latin-ext-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/uvod.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="maskot" viewBox="0 0 80 80"><rect x="8" y="10" width="64" height="52" rx="16" fill="#f2b134" stroke="#4a3628" stroke-width="3"/><rect x="16" y="18" width="48" height="16" rx="6" fill="#dff3ff" stroke="#4a3628" stroke-width="2.5"/><circle cx="29" cy="45" r="6" fill="#fff" stroke="#4a3628" stroke-width="2.5"/><circle cx="51" cy="45" r="6" fill="#fff" stroke="#4a3628" stroke-width="2.5"/><circle cx="30" cy="46" r="2.6" fill="#4a3628"/><circle cx="52" cy="46" r="2.6" fill="#4a3628"/><path d="M34 54q6 5 12 0" fill="none" stroke="#4a3628" stroke-width="2.5" stroke-linecap="round"/><circle cx="22" cy="65" r="7" fill="#4a3628"/><circle cx="58" cy="65" r="7" fill="#4a3628"/></symbol></svg>
 
-<canvas id="mapa" aria-label="Mapa okresů Kutná Hora a Kolín s vlaky a autobusy"></canvas>
+<div class="obal">
+  <header class="lista">
+    <a class="logo" href="/"><svg width="44" height="44" viewBox="0 0 80 80" aria-hidden="true"><use href="#maskot"/></svg>emhadecko</a>
+    <nav aria-label="Obsah stránky"><a href="#jak">Jak to funguje</a><a href="#rodice">Pro rodiče</a><a href="#bezpeci">Bezpečnost dat</a><a href="#instalace">Instalace</a></nav>
+  </header>
 
-<header id="hlava" class="karta">
-  <svg class="maskot" viewBox="0 0 80 80" aria-hidden="true"><use href="#maskot"/></svg>
-  <div>
-    <h1>emhadecko</h1>
-    <p id="pocet" aria-live="polite">načítám…</p>
-    <p id="data" class="ukazka" hidden>Mapa: zatím jen výřez Kutné Hory</p>
-  </div>
-</header>
+  <main>
+    <div class="hero">
+      <div>
+        <h1>Nauč se jezdit autobusem a vlakem</h1>
+        <p class="podtitul">Naplánuj si cestu na skutečném jízdním řádu. Pak vyraz ven a hra tě dovede na zastávku, ohlásí příjezd spoje a upozorní tě, kdy vystoupit.</p>
+        <div class="tlacitka">
+          <a class="tl hlavni" href="/hra/">Hrát ▸</a>
+          <a class="tl" href="#rodice">Pro rodiče</a>
+        </div>
+        <small>Zdarma · bez reklam · bez registrace · okresy Kutná Hora a Kolín</small>
+      </div>
+      <div class="karta" style="padding:10px">
+        <svg class="obr" viewBox="0 0 520 330" role="img" aria-label="Kreslená mapa s autobusem, vlakem a zastávkou">
+          <rect width="520" height="330" rx="16" fill="#f3e7c6"/>
+          <path d="M0 250 C120 230 200 260 300 236 S460 200 520 210" stroke="#a9d3ef" stroke-width="26" fill="none"/>
+          <g fill="#8fc27a" stroke="#4a8a3a" stroke-width="2"><circle cx="70" cy="70" r="26"/><circle cx="104" cy="92" r="20"/><circle cx="430" cy="290" r="24"/><circle cx="470" cy="270" r="18"/><circle cx="380" cy="60" r="20"/></g>
+          <path d="M-10 150 C100 140 180 120 260 150 S420 190 530 160" stroke="#fffbf0" stroke-width="22" fill="none"/>
+          <path d="M-10 150 C100 140 180 120 260 150 S420 190 530 160" stroke="#e7d7b1" stroke-width="2" fill="none"/>
+          <path d="M-10 40 C140 70 300 40 530 90" stroke="#6b4f3a" stroke-width="4" fill="none"/>
+          <path d="M-10 40 C140 70 300 40 530 90" stroke="#c9b48e" stroke-width="10" fill="none" stroke-dasharray="3 9"/>
+          <g transform="translate(300 52) rotate(6)"><rect x="-60" y="-11" width="38" height="22" rx="5" fill="#8e5db8" stroke="#4a3628" stroke-width="2"/><rect x="-20" y="-11" width="38" height="22" rx="5" fill="#8e5db8" stroke="#4a3628" stroke-width="2"/><rect x="20" y="-11" width="40" height="22" rx="10" fill="#d9653b" stroke="#4a3628" stroke-width="2"/></g>
+          <rect x="160" y="186" width="54" height="40" rx="5" fill="#e9a07a" stroke="#6b4f3a" stroke-width="2"/><path d="M154 188 l33 -22 33 22z" fill="#c2693a" stroke="#6b4f3a" stroke-width="2"/>
+          <rect x="330" y="98" width="46" height="34" rx="5" fill="#a8c98a" stroke="#6b4f3a" stroke-width="2"/><path d="M325 100 l28 -18 28 18z" fill="#6b4f3a"/>
+          <g transform="translate(250 120)"><rect x="-2" y="0" width="4" height="34" fill="#6b7385"/><circle cx="0" cy="0" r="12" fill="#ffd84d" stroke="#2f8a4a" stroke-width="3"/><text x="0" y="5" font-family="Nunito" font-weight="800" font-size="13" fill="#2f8a4a" text-anchor="middle">Z</text></g>
+          <path d="M120 300 C180 260 210 230 250 160" stroke="#3e7cb1" stroke-width="5" fill="none" stroke-dasharray="2 9" stroke-linecap="round"/>
+          <circle cx="120" cy="300" r="9" fill="#3e7cb1" stroke="#fff" stroke-width="4"/>
+          <g class="vlna"><g transform="translate(0 140)"><rect x="0" y="-13" width="56" height="26" rx="8" fill="#f2b134" stroke="#4a3628" stroke-width="2.5"/><rect x="40" y="-8" width="10" height="16" rx="2" fill="#dff1ff" stroke="#4a3628" stroke-width="1.5"/><rect x="6" y="-25" width="34" height="14" rx="7" fill="#fffbf0" stroke="#6b4f3a" stroke-width="2"/><text x="23" y="-14" font-family="Nunito" font-weight="800" font-size="11" fill="#4a3628" text-anchor="middle">705</text></g></g>
+          <g transform="translate(450 120)"><path d="M0 0 C-10 -18 10 -18 0 0Z" fill="#d9653b" stroke="#fff" stroke-width="2.5" transform="scale(1.6)"/></g>
+        </svg>
+      </div>
+    </div>
 
-<nav id="filtry" aria-label="Co ukázat na mapě">
-  <button id="f-vlak" class="f vlak" aria-pressed="true">Vlaky</button>
-  <button id="f-bus" class="f bus" aria-pressed="true">Autobusy</button>
-  <button id="f-mhd" class="f mhd" aria-pressed="true">MHD</button>
-  <button id="f-mista" class="f mista" aria-pressed="true">Místa</button>
-</nav>
+    <section id="jak">
+      <h2>Jak to funguje</h2>
+      <div class="kroky">
+        <div class="krok karta">
+          <svg viewBox="0 0 300 150" aria-hidden="true"><rect width="300" height="150" fill="#f3e7c6"/><path d="M20 120 C80 90 120 110 170 70 S260 40 285 30" stroke="#fffbf0" stroke-width="16" fill="none"/><path d="M20 120 C80 90 120 110 170 70 S260 40 285 30" stroke="#d99a1e" stroke-width="6" fill="none"/><circle cx="20" cy="120" r="10" fill="#2f8a4a" stroke="#fff" stroke-width="3"/><text x="20" y="124" font-family="Nunito" font-weight="800" font-size="11" fill="#fff" text-anchor="middle">A</text><circle cx="285" cy="30" r="10" fill="#d9653b" stroke="#fff" stroke-width="3"/><text x="285" y="34" font-family="Nunito" font-weight="800" font-size="11" fill="#fff" text-anchor="middle">B</text><rect x="110" y="20" width="110" height="34" rx="8" fill="#fffbf0" stroke="#6b4f3a" stroke-width="2"/><text x="165" y="42" font-family="Nunito" font-weight="800" font-size="13" fill="#4a3628" text-anchor="middle">7:42 → 705</text></svg>
+          <span class="cislo">1</span><h3>Naplánuj</h3>
+          <p>Dostaneš úkol: dojeď z nádraží do muzea, do školy na 7:50, nebo když nejezdí vlaky. Vybíráš ze skutečného jízdního řádu.</p>
+        </div>
+        <div class="krok karta">
+          <svg viewBox="0 0 300 150" aria-hidden="true"><rect width="300" height="150" fill="#cfe9fb"/><rect y="100" width="300" height="50" fill="#a9a9b3"/><rect y="128" width="300" height="22" fill="#d6d6dc"/><g transform="translate(250 50)"><rect x="-2" y="0" width="4" height="80" fill="#6b7385"/><circle r="14" fill="#ffd84d" stroke="#2f8a4a" stroke-width="4"/><text y="6" font-family="Nunito" font-weight="800" font-size="15" fill="#2f8a4a" text-anchor="middle">Z</text></g><rect x="30" y="58" width="170" height="56" rx="12" fill="#f2b134" stroke="#5a4632" stroke-width="3"/><g fill="#dff1ff" stroke="#5a4632" stroke-width="1.5"><rect x="40" y="66" width="24" height="18" rx="4"/><rect x="70" y="66" width="24" height="18" rx="4"/><rect x="100" y="66" width="24" height="18" rx="4"/><rect x="130" y="66" width="24" height="18" rx="4"/><rect x="170" y="66" width="22" height="40" rx="3"/></g><circle cx="65" cy="116" r="10" fill="#3a3a3a"/><circle cx="165" cy="116" r="10" fill="#3a3a3a"/></svg>
+          <span class="cislo">2</span><h3>Vyraz ven</h3>
+          <p>Hra tě dovede na zastávku, nahlas ohlásí, že spoj přijíždí, a připomene číslo linky, směr a jízdenku.</p>
+        </div>
+        <div class="krok karta">
+          <svg viewBox="0 0 300 150" aria-hidden="true"><rect width="300" height="150" fill="#f3e7c6"/><rect x="40" y="22" width="220" height="70" rx="16" fill="#d9653b" stroke="#6b4f3a" stroke-width="2.5"/><text x="150" y="52" font-family="Patrick Hand" font-size="24" fill="#fff" text-anchor="middle">Příští zastávka</text><text x="150" y="78" font-family="Patrick Hand" font-size="24" fill="#fff" text-anchor="middle">je tvoje!</text><text x="150" y="128" font-family="Nunito" font-weight="800" font-size="24" fill="#d9a12c" text-anchor="middle">★ ★ ★</text></svg>
+          <span class="cislo">3</span><h3>Dojeď do cíle</h3>
+          <p>Před výstupem tě telefon upozorní. Za každou cestu sbíráš hvězdy, zastávky do sbírky a odznaky.</p>
+        </div>
+      </div>
+      <p class="naucis"><span class="stitek">🕐 jízdní řád</span><span class="stitek">🔁 přestup</span><span class="stitek">⏰ přijet včas</span><span class="stitek">🎫 jízdenka</span><span class="stitek">🚧 výluka a zpoždění</span><span class="stitek">🚸 bezpečně na zastávce</span><span class="stitek">🚶 pěšky s navigací</span></p>
+    </section>
 
-<div id="zoom">
-  <button id="plus" aria-label="Přiblížit">+</button>
-  <button id="minus" aria-label="Oddálit">−</button>
-  <button id="cely" aria-label="Kde jsem (znovu: celá mapa)" title="Kde jsem – další klepnutí ukáže celou mapu">⌂</button>
+    <section id="rodice">
+      <h2>Pro rodiče</h2>
+      <div class="dva">
+        <div class="blok karta">
+          <h3>Pro koho a proč</h3>
+          <ul>
+            <li>Pro děti zhruba <b>od 6 do 14 let</b>. Mladší hrají plánování doma, starší si cestu projedou naostro.</li>
+            <li>Všechno je <b>skutečné</b>: jízdní řády, polohy vlaků a autobusů, zpoždění i mapa okresů Kutná Hora a Kolín.</li>
+            <li>Hra je <b>zdarma, bez reklam a bez nákupů</b>. Je to otevřený projekt.</li>
+          </ul>
+        </div>
+        <div class="blok karta">
+          <h3>Bezpečně venku</h3>
+          <ul>
+            <li><b>Poprvé jeďte spolu.</b> Hra dítě vede hlasem, aby nemuselo koukat do telefonu.</li>
+            <li>Upozorňuje na přechody, kraj nástupiště, zastávky na znamení a jízdenky.</li>
+            <li>Jízdenky hra neprodává. Ceny a podmínky najdete na <a href="https://pid.cz/jizdne-a-tarif/" target="_blank" rel="noopener">pid.cz</a>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="bezpeci">
+      <div class="blok karta bezpeci">
+        <div class="ikona" aria-hidden="true">🔒</div>
+        <h2>Bezpečnost dat</h2>
+        <p>Hra je navržená tak, aby o dítěti nic nevěděla. Nemá účty, jména ani přihlašování.</p>
+        <dl>
+          <dt aria-hidden="true">📱</dt><dd><b>Všechno zůstává v telefonu.</b> Postup ve hře, body, odznaky a vlastní místa (domov, škola, babička) se ukládají jen v prohlížeči tohoto zařízení. Smažete je jedním tlačítkem v záložce Já.</dd>
+          <dt aria-hidden="true">📍</dt><dd><b>Poloha se neodesílá.</b> GPS zpracovává jen telefon. Pro vyhledání spojení se na server posílají jen veřejná místa, tedy zastávky a místa z mapy. Pro trasu pěšky se pošle poloha zaokrouhlená zhruba na 200 metrů, přesná ne.</dd>
+          <dt aria-hidden="true">🗄️</dt><dd><b>Server si nic o dítěti nepamatuje.</b> Ukládá jen jízdní řády a anonymní počet dotazů za den. Provozovatel serveru (Cloudflare) vede běžné technické záznamy o požadavcích, například IP adresu, po několik dní. Slouží jen k řešení chyb.</dd>
+          <dt aria-hidden="true">🔔</dt><dd><b>Upozornění vytváří telefon sám</b> a nejdou přes žádný server.</dd>
+          <dt aria-hidden="true">🚫</dt><dd><b>Žádné reklamy, sledování ani analytika třetích stran.</b> Žádné sociální sítě ani chat s cizími lidmi. Žebříček, pokud bude, ukáže jen přezdívku.</dd>
+          <dt aria-hidden="true">🔍</dt><dd><b>Otevřený kód.</b> Jak hra funguje, si může každý ověřit na <a href="https://github.com/jannovakchvaletice-glitch/emhadecko" target="_blank" rel="noopener">GitHubu</a>.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section id="instalace">
+      <h2>Instalace na telefon</h2>
+      <p>Hra běží v prohlížeči a nic se nemusí stahovat z obchodu. Na plochu si ji přidáte jako aplikaci:</p>
+      <div class="instal">
+        <div class="blok karta">
+          <h3>Android (Chrome)</h3>
+          <button class="tl" id="instalovat" hidden>Instalovat aplikaci</button>
+          <ol>
+            <li>Otevřete hru v prohlížeči Chrome.</li>
+            <li>Klepněte na menu <b>⋮</b> vpravo nahoře.</li>
+            <li>Zvolte <b>Přidat na plochu</b>, případně <b>Instalovat aplikaci</b>.</li>
+          </ol>
+        </div>
+        <div class="blok karta">
+          <h3>iPhone (Safari)</h3>
+          <ol>
+            <li>Otevřete hru v Safari.</li>
+            <li>Klepněte na tlačítko <b>Sdílet</b> (čtvereček se šipkou).</li>
+            <li>Zvolte <b>Přidat na plochu</b> a potvrďte.</li>
+          </ol>
+        </div>
+      </div>
+      <p class="pozn">Hra venku potřebuje povolit polohu a je dobré povolit i upozornění. Obojí se dá kdykoli vypnout v nastavení telefonu.</p>
+      <p style="text-align:center;margin-top:26px"><a class="tl hlavni" href="/hra/">Hrát ▸</a></p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Jízdní řády a polohy vozidel: <a href="https://transitous.org/" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">zdroje dat</a>). Mapa © přispěvatelé <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.</p>
+    <p>emhadecko je nekomerční otevřený projekt. Kontakt: <a href="mailto:Jan.novak.chvaletice@gmail.com">Jan.novak.chvaletice@gmail.com</a> · <a href="https://github.com/jannovakchvaletice-glitch/emhadecko" target="_blank" rel="noopener">zdrojový kód</a></p>
+  </footer>
 </div>
-
-<section id="panel" class="karta" hidden aria-live="polite">
-  <button id="zavrit" aria-label="Zavřít">×</button>
-  <div id="obsah"></div>
-</section>
-
-<div id="hlaska" role="status" hidden></div>
-
-<nav id="nav" aria-label="Hlavní nabídka">
-  <button data-z="mapa" aria-current="page"><span>🗺️</span>Mapa</button>
-  <button data-z="hra"><span>🎯</span>Hrát</button>
-  <button data-z="venku"><span>🚶</span>Venku</button>
-  <button data-z="ja"><span>⭐</span>Já</button>
-</nav>
-
-<footer id="zdroje">Jízdní řády: <a href="https://transitous.org/" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">zdroje dat</a>) · Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="mailto:Jan.novak.chvaletice@gmail.com">kontakt</a></footer>
-
-<script type="module" src="/js/app.js"></script>
+<script>
+// instalace na Androidu jedním tlačítkem (prohlížeč nabídku pošle jen tam, kde to umí)
+let nabidka = null; const b = document.getElementById('instalovat');
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); nabidka = e; b.hidden = false; });
+b.onclick = async () => { if (!nabidka) return; nabidka.prompt(); await nabidka.userChoice; nabidka = null; b.hidden = true; };
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+</script>
 </body>
 </html>

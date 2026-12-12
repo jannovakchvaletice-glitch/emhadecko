@@ -1,0 +1,54 @@
+/* emhadecko – úvodní stránka (styl C „kreslená mapa“) */
+@import url(/css/pisma.css);
+:root{--papir:#fbf3df;--karta:#fffbf0;--ink:#4a3628;--hneda:#6b4f3a;--acc:#d9653b;--modra:#3e7cb1;--vlak:#8e5db8;--bus:#f2b134;--zelena:#4aa35a;--stin:3px 4px 0 rgba(107,79,58,.28)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--papir);color:var(--ink);font:400 17px/1.6 Nunito,system-ui,sans-serif;
+  background-image:radial-gradient(rgba(107,79,58,.06) 1px,transparent 1px);background-size:18px 18px}
+a{color:var(--modra);font-weight:800}
+h1,h2,h3{font-family:"Patrick Hand",system-ui;font-weight:400;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(44px,9vw,72px);color:var(--acc)}
+h2{font-size:clamp(32px,6vw,44px)}
+h3{font-size:26px}
+.obal{max-width:1040px;margin:0 auto;padding:0 18px}
+.lista{display:flex;align-items:center;gap:10px;padding:14px 0}
+.lista .logo{display:flex;align-items:center;gap:8px;font:400 30px "Patrick Hand";color:var(--acc);text-decoration:none}
+.lista nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}
+.lista nav a{color:var(--ink);text-decoration:none;font-size:15px}
+.tl{display:inline-block;border:2.5px solid var(--hneda);border-radius:16px;padding:12px 22px;font:800 18px Nunito;text-decoration:none;box-shadow:var(--stin);color:var(--ink);background:var(--karta);cursor:pointer}
+.tl.hlavni{background:var(--acc);color:#fff;font-size:22px;padding:14px 30px}
+.tl:active{transform:translate(2px,3px);box-shadow:1px 1px 0 rgba(107,79,58,.28)}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:28px;align-items:center;padding:20px 0 40px}
+.hero p.podtitul{font-size:20px;margin:0 0 22px}
+.hero .tlacitka{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.hero small{display:block;margin-top:12px;color:#7a6a5a;font-weight:700}
+.karta{background:var(--karta);border:2.5px solid var(--hneda);border-radius:22px;box-shadow:var(--stin)}
+.obr{width:100%;height:auto;display:block}
+section{padding:34px 0}
+.kroky{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.krok{padding:16px 18px}
+.krok .cislo{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--bus);border:2.5px solid var(--hneda);font:800 18px Nunito;margin-bottom:6px}
+.krok svg{width:100%;height:auto;border-radius:14px;border:2px solid var(--hneda);margin-bottom:8px;background:#f3e7c6}
+.naucis{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.stitek{background:var(--karta);border:2px solid var(--hneda);border-radius:999px;padding:6px 14px;font-weight:800}
+.dva{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.blok{padding:18px 20px}
+.blok ul{padding-left:20px;margin:8px 0}.blok li{margin:6px 0}
+.bezpeci{background:#eaf3e2;border-color:#3b6d11}
+.bezpeci h2{color:#2f5d14}
+.bezpeci .ikona{font-size:40px;line-height:1}
+.bezpeci dl{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;margin:12px 0 0}
+.bezpeci dt{font-size:26px;line-height:1.2}.bezpeci dd{margin:0}
+.instal{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.instal ol{padding-left:22px;margin:8px 0}.instal li{margin:6px 0}
+.pozn{color:#7a6a5a;font-weight:700;font-size:15px}
+footer{padding:30px 0 50px;font-size:15px;color:#6b5a4a;border-top:2px dashed rgba(107,79,58,.35);margin-top:20px}
+.vlna{animation:jizda 9s linear infinite}
+@keyframes jizda{from{transform:translateX(-140px)}to{transform:translateX(560px)}}
+@media (prefers-reduced-motion:reduce){.vlna{animation:none}html{scroll-behavior:auto}}
+@media (max-width:760px){
+  .hero,.dva,.instal{grid-template-columns:1fr}
+  .kroky{grid-template-columns:1fr}
+  .lista nav{display:none}
+  .hero{padding-top:4px}
+}

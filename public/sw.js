@@ -1,6 +1,6 @@
 // Service worker: aplikace a mapová data fungují i se slabým signálem; živá data (/api) vždy ze sítě.
-const VERZE = 'emhadecko-v4';
-const SHELL = ['/', '/css/app.css', '/js/app.js', '/js/mapa.js', '/js/svet.js', '/js/provoz.js', '/js/geo.js', '/js/styl.js', '/js/hra.js', '/js/venku.js',
+const VERZE = 'emhadecko-v5';
+const SHELL = ['/', '/hra/', '/css/pisma.css', '/css/uvod.css', '/css/app.css', '/js/app.js', '/js/mapa.js', '/js/svet.js', '/js/provoz.js', '/js/geo.js', '/js/styl.js', '/js/hra.js', '/js/venku.js',
   '/js/api.js', '/js/ulozeni.js', '/js/pojmy.js', '/js/ukoly.js', '/js/cesta.js', '/js/jizdenky.js', '/manifest.json', '/icon-192.png',
   '/fonts/patrick-hand-latin-400-normal.woff2', '/fonts/patrick-hand-latin-ext-400-normal.woff2',
   '/fonts/nunito-latin-400-normal.woff2', '/fonts/nunito-latin-ext-400-normal.woff2', '/fonts/nunito-latin-800-normal.woff2', '/fonts/nunito-latin-ext-800-normal.woff2'];
@@ -26,7 +26,7 @@ self.addEventListener('fetch', e => {
   }
   // aplikace: nejdřív síť (aby se nová verze projevila hned), bez sítě z mezipaměti
   e.respondWith(fetch(e.request).then(r => { if (r.ok) caches.open(VERZE).then(c => c.put(e.request, r.clone())); return r; })
-    .catch(() => caches.match(e.request).then(r => r || caches.match('/'))));
+    .catch(() => caches.match(e.request).then(r => r || caches.match(u.pathname.startsWith('/hra') ? '/hra/' : '/'))));
 });
 
 // klepnutí na upozornění (spoj přijíždí, vystupuj) vrátí hráče do otevřené hry
@@ -34,6 +34,6 @@ self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
     const c = cs.find(x => new URL(x.url).origin === location.origin);
-    return c ? c.focus() : self.clients.openWindow('/');
+    return c ? c.focus() : self.clients.openWindow('/hra/');
   }));
 });

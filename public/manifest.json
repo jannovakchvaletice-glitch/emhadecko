@@ -3,15 +3,28 @@
   "short_name": "emhadecko",
   "description": "Hra pro děti: naplánuj si cestu veřejnou dopravou v okresech Kutná Hora a Kolín a pak si ji opravdu projeď.",
   "lang": "cs",
-  "start_url": "/",
+  "start_url": "/hra/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#fbf3df",
   "theme_color": "#fbf3df",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
