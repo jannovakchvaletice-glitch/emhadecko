@@ -289,7 +289,13 @@ function obnovMista() { mapa.mojeMista = U.data().mista.map(m => ({ ...m, x: sve
 function ja() {
   const D = U.data();
   ui.otevri(`<h2>Já</h2><p class="smer">${D.body} bodů · ${Object.keys(D.hvezdy).length} splněných úkolů</p>
-    <h3>Odznaky</h3><div class="odznaky">${Object.entries(ODZNAKY).map(([k, [n, p]]) => `<div class="odznak ${D.odznaky.includes(k) ? 'mam' : ''}"><span>${D.odznaky.includes(k) ? '🏅' : '○'}</span>${esc(n)}<small>${esc(p)}</small></div>`).join('')}</div>
+    ${(() => {
+      const vse = Object.entries(ODZNAKY), mam = vse.filter(([k]) => D.odznaky.includes(k)), zbyva = vse.filter(([k]) => !D.odznaky.includes(k));
+      const karta = ([k, [n, p]], ok) => `<div class="odznak ${ok ? 'mam' : ''}"><span>${ok ? '🏅' : '🔒'}</span>${esc(n)}<small>${esc(p)}</small></div>`;
+      return `<h3>Odznaky <small>${mam.length} z ${vse.length}</small></h3>
+        ${mam.length ? `<div class="odznaky">${mam.map(o => karta(o, true)).join('')}</div>` : '<p class="pozn">Zatím žádný – splň první úkol ve hře.</p>'}
+        ${zbyva.length ? `<details><summary>Odznaky k získání (${zbyva.length})</summary><div class="odznaky">${zbyva.map(o => karta(o, false)).join('')}</div></details>` : ''}`;
+    })()}
     <h3>Moje místa</h3>${D.mista.length ? `<div class="volby">${D.mista.map(m => `<div class="misto"><span class="emoji">${esc(m.ikona)}</span><b>${esc(m.nazev)}</b><button class="mala" data-del="${m.id}">Smazat</button></div>`).join('')}</div>` : '<p class="pozn">Zatím žádná. Přidej si domov, babičku, školu…</p>'}
     <button class="druhe" data-a="pridat">+ Přidat místo</button>
     <h3>Sbírka zastávek (${D.zastavky.length})</h3><p class="pozn">${D.zastavky.length ? D.zastavky.map(n => esc(jmeno(n))).join(' · ') : 'Zastávky sbíráš tím, že na nich ve hře nastoupíš nebo vystoupíš.'}</p>

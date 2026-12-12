@@ -103,7 +103,8 @@ summary{font-weight:800;cursor:pointer}
 .zastavky-jizda small{color:#7a6a5a;white-space:nowrap}
 .odznaky{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:var(--m2)}
 .odznak{border:2px dashed #d8c7a8;border-radius:var(--r);padding:10px var(--m3);font-weight:800;font-size:13px;color:#9a8a7a}
-.odznak span{display:block;font-size:22px}.odznak small{display:block;font-weight:600}
+.odznak span{display:block;font-size:20px;margin-bottom:2px}
+details .odznaky{margin-top:var(--m3)}.odznak small{display:block;font-weight:600}
 .odznak.mam{border-style:solid;border-color:#e0a100;color:var(--ink);background:#fff8e1}
 .ikony{display:flex;flex-wrap:wrap;gap:var(--m2);margin:var(--m3) 0}
 .ikony button{width:46px;height:46px;font-size:24px;border:2px solid #d8c7a8;border-radius:var(--r);background:var(--karta)}
