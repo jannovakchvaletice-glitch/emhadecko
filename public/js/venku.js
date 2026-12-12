@@ -94,8 +94,8 @@ export function vytvorVenku({ mapa, svet, ui }) {
     let c;
     try { c = await polohaJednou(); } catch (e) { ui.otevri(`<h2>Kde jsi?</h2><p class="pozn">${esc(e.message)}</p><button class="druhe" data-a="z">Zpět</button>`, el => el.querySelector('[data-a=z]').onclick = () => zobraz()); return; }
     const me = { ...bodXY(c.latitude, c.longitude), lat: c.latitude, lon: c.longitude };
-    if (!svet.bounds || me.x < svet.bounds.x0 - 3000 || me.x > svet.bounds.x1 + 3000 || me.y < svet.bounds.y0 - 3000 || me.y > svet.bounds.y1 + 3000) {
-      ui.otevri(`<h2>Jsi mimo mapu</h2><p class="pozn">Hra venku zatím funguje jen v okresech Kutná Hora a Kolín.</p><button class="druhe" data-a="z">Zpět</button>`, el => el.querySelector('[data-a=z]').onclick = () => zobraz()); return;
+    if (!svet.bounds || !svet.naMape(me.x, me.y)) {
+      ui.otevri(`<h2>Jsi mimo mapu</h2><p class="pozn">Hra venku zatím funguje jen v okresech Kutná Hora a Kolín a v Chvaleticích a Kojicích.</p><button class="druhe" data-a="z">Zpět</button>`, el => el.querySelector('[data-a=z]').onclick = () => zobraz()); return;
     }
     const dCil = vzd(me, cil);
     if (dCil < 150) { ui.otevri(`<h2>Už jsi skoro tam</h2><p class="pozn">Cíl je od tebe jen ${Math.round(dCil)} m. Rozhlédni se kolem sebe.</p><button class="druhe" data-a="z">Zpět</button>`, el => el.querySelector('[data-a=z]').onclick = () => zobraz()); return; }

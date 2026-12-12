@@ -19,9 +19,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # relace hranic okresů v OpenStreetMap: Kutná Hora 441861, Kolín 441315
-  OKRES_RELACE: 'r441861 r441315'
-  OBLAST_NAZEV: 'okresy Kutná Hora a Kolín'
+  # relace hranic v OpenStreetMap: okres Kutná Hora 441861, okres Kolín 441315, okres Pardubice 441234
+  # (z okresu Pardubice se berou jen obce Chvaletice a Kojice)
+  OKRES_RELACE: 'r441861 r441315 r441234'
+  OBLAST_NAZEV: 'okresy Kutná Hora a Kolín, Chvaletice a Kojice'
 
 jobs:
   data:
@@ -44,7 +45,7 @@ jobs:
             ls -la cz.pbf
             osmium getid -r -t cz.pbf $OKRES_RELACE -o hranice.pbf
             osmium export hranice.pbf --geometry-types=polygon -o hranice.geojson
-            node $GITHUB_WORKSPACE/scripts/hranice.mjs hranice.geojson oblast.geojson "okres Kutná Hora" "okres Kolín"
+            node $GITHUB_WORKSPACE/scripts/hranice.mjs hranice.geojson oblast.geojson "okres Kutná Hora" "okres Kolín" "Chvaletice|8" "Kojice|8"
             osmium extract -p oblast.geojson -s smart cz.pbf -o okres.pbf
             osmium tags-filter okres.pbf nwr/highway nwr/railway nwr/waterway nwr/natural nwr/landuse nwr/leisure nwr/building nwr/amenity nwr/shop nwr/office nwr/historic nwr/tourism nwr/public_transport nwr/man_made=tower n/place -o filtr.pbf
             osmium export filtr.pbf -f geojsonseq -o okres.geojsonseq
