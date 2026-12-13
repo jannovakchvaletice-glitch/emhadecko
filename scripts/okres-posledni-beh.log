@@ -1,7 +1,8 @@
-curl: (7) Failed to connect to download.geofabrik.de port 443 after 875 ms: Could not connect to server
-curl: (7) Failed to connect to download.geofabrik.de port 443 after 697 ms: Could not connect to server
-curl: (7) Failed to connect to download.geofabrik.de port 443 after 678 ms: Could not connect to server
-curl: (7) Failed to connect to download.geofabrik.de port 443 after 676 ms: Could not connect to server
-curl: (7) Failed to connect to download.geofabrik.de port 443 after 674 ms: Could not connect to server
-curl: (7) Failed to connect to download.geofabrik.de port 443 after 678 ms: Could not connect to server
-curl: (7) Failed to connect to download.geofabrik.de port 443 after 681 ms: Could not connect to server
+curl: (7) Failed to connect to download.geofabrik.de port 443 after 531 ms: Could not connect to server
+curl: (7) Failed to connect to download.geofabrik.de port 443 after 427 ms: Could not connect to server
+curl: (7) Failed to connect to download.geofabrik.de port 443 after 431 ms: Could not connect to server
+curl: (7) Failed to connect to download.geofabrik.de port 443 after 428 ms: Could not connect to server
+nedostupné: https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
+staženo z https://download.openstreetmap.fr/extracts/europe/czech_republic-latest.osm.pbf
+-rw-r--r-- 1 runner runner 1096559179 Dec 13 11:48 cz.pbf
+/home/runner/work/_temp/fc384d24-be4b-4ab0-91cc-6bcf5427d7f0.sh: line 13: osmium: command not found
