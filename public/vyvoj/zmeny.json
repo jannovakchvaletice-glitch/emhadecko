@@ -6,7 +6,9 @@
       "zmeny": [
         "Kabina: protijedoucí autobusy a vlaky jsou správně vlevo (jezdí se vpravo); stejně tak vedlejší kolej a střed silnice.",
         "Kabina: na hlavních tratích mimo území mapy (např. Kolín – Praha) je vidět vedlejší kolej a protijedoucí vlaky.",
-        "Mapová data se stahují i ze záložního zdroje, když hlavní není dostupný (kvůli tomu se zatím nespočítaly dvoukolejné tratě)."
+        "Mapová data se stahují i ze záložního zdroje, když hlavní není dostupný (kvůli tomu se zatím nespočítaly dvoukolejné tratě).",
+        "Protijedoucí vozidla jsou v kabině vidět už z dálky (o něco větší, s cedulkou linky).",
+        "Počasí: srážky do 3 °C se ukazují jako sníh."
       ]
     },
     {

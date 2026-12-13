@@ -349,7 +349,8 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
 
   // protijedoucí vozidlo zepředu: barvy podle druhu vlaku a dopravce, v noci rozsvícená světla
   function celoVozidla(o, m, sx, sy) {
-    const vl = J.vlak, w = (vl ? 3.0 : 2.55) * m, h = (vl ? 3.9 : 3.1) * m, st = o.st;
+    // o něco větší než skutečnost, aby bylo protijedoucí vozidlo vidět už z dálky
+    const vl = J.vlak, w = Math.max(9, (vl ? 3.0 : 2.55) * m * 1.4), h = w * (vl ? 1.3 : 1.22), st = o.st;
     const r = st.celo === 'spic' ? w * 0.45 : w * 0.18;
     ctx.lineWidth = Math.max(0.8, m * 0.08); ctx.strokeStyle = '#4a3628';
     ctx.fillStyle = st.celo === 'lok' && st.lok ? st.lok : st.barva;
@@ -362,8 +363,8 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
       if (POCASI.noc) { const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, w * 0.5); g.addColorStop(0, 'rgba(255,246,190,.9)'); g.addColorStop(1, 'rgba(255,246,190,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(lx, ly, w * 0.5, 0, 7); ctx.fill(); }
       ctx.fillStyle = '#fff6c2'; ctx.beginPath(); ctx.arc(lx, ly, Math.max(1, w * 0.08), 0, 7); ctx.fill(); ctx.stroke();
     }
-    if (m > 1.2) {
-      const fs = Math.max(10, Math.min(15, m * 0.8)); ctx.font = `800 ${fs}px Nunito, system-ui`;
+    if (m > 0.45) {
+      const fs = Math.max(10, Math.min(15, m * 0.8 + 6)); ctx.font = `800 ${fs}px Nunito, system-ui`;
       const text = o.q.v.linka + (o.ceka ? ' · čeká' : ''), tw = ctx.measureText(text).width + 10, ty = sy - h - fs - 10;
       ctx.fillStyle = '#fffbf0'; ctx.strokeStyle = '#6b4f3a'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.roundRect(sx - tw / 2, ty, tw, fs + 6, 6); ctx.fill(); ctx.stroke();

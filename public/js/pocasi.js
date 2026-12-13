@@ -13,12 +13,12 @@ export function druhPocasi(kod) {
   if ([2, 3].includes(kod)) return 'zatazeno';
   return 'jasno';
 }
-// Model počasí u nuly často hlásí déšť, i když ve skutečnosti sněží: při teplotě do 2 °C nebo hlášeném
+// Model počasí u nuly často hlásí déšť, i když ve skutečnosti sněží: při teplotě do 3 °C nebo hlášeném
 // sněžení (snowfall) bereme srážky jako sníh; srážky bez kódu srážek (mrholení v modelu) také započítáme.
 export function upresni(druh, c = {}) {
   const t = Number(c.temperature_2m), srazky = (c.precipitation || 0) > 0 || (c.rain || 0) > 0 || (c.showers || 0) > 0;
   if ((c.snowfall || 0) > 0) return 'snih';
-  if ((druh === 'dest' || srazky) && Number.isFinite(t) && t <= 2) return 'snih';
+  if ((druh === 'dest' || srazky) && Number.isFinite(t) && t <= 3) return 'snih';
   if (srazky && (druh === 'jasno' || druh === 'zatazeno')) return 'dest';
   return druh;
 }
