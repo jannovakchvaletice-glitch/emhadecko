@@ -1,10 +1,5 @@
-curl: (7) Failed to connect to download.geofabrik.de port 443 after 859 ms: Could not connect to server
-curl: (7) Failed to connect to download.geofabrik.de port 443 after 677 ms: Could not connect to server
-curl: (7) Failed to connect to download.geofabrik.de port 443 after 681 ms: Could not connect to server
-curl: (7) Failed to connect to download.geofabrik.de port 443 after 678 ms: Could not connect to server
-nedostupné: https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
-staženo z https://download.openstreetmap.fr/extracts/europe/czech_republic-latest.osm.pbf
--rw-r--r-- 1 runner runner 1096559179 Dec 13 11:51 cz.pbf
+staženo z https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
+-rw-r--r-- 1 runner runner 955637979 Dec 13 12:14 cz.pbf
 trať Roztoky u Jilemnice – Kolín: V41 (Sp 1806), 585 bodů
 koridory: 1
 okres Kutná Hora: 1 plocha/y
@@ -13,18 +8,18 @@ Chvaletice: 1 plocha/y
 Kojice: 1 plocha/y
 trať Roztoky u Jilemnice – Kolín: přidáno
 oblast uložena: 1 ploch (ze 5)
-total 1304528
-drwxr-xr-x  2 runner runner       4096 Dec 13 11:52 .
-drwxrwxrwt 15 root   root         4096 Dec 13 11:51 ..
--rw-r--r--  1 runner runner 1096559179 Dec 13 11:51 cz.pbf
--rw-r--r--  1 runner runner   21200608 Dec 13 11:52 filtr.pbf
--rw-r--r--  1 runner runner     383591 Dec 13 11:51 hranice.geojson
--rw-r--r--  1 runner runner     409987 Dec 13 11:51 hranice.pbf
--rw-r--r--  1 runner runner      17383 Dec 13 11:51 koridor.geojson
--rw-r--r--  1 runner runner     238030 Dec 13 11:51 oblast.geojson
--rw-r--r--  1 runner runner  192564021 Dec 13 11:52 okres.geojsonseq
--rw-r--r--  1 runner runner   24436563 Dec 13 11:51 okres.pbf
+total 1162564
+drwxr-xr-x  2 runner runner      4096 Dec 13 12:15 .
+drwxrwxrwt 14 root   root        4096 Dec 13 12:09 ..
+-rw-r--r--  1 runner runner 955637979 Dec 13 12:14 cz.pbf
+-rw-r--r--  1 runner runner  19058729 Dec 13 12:15 filtr.pbf
+-rw-r--r--  1 runner runner    383591 Dec 13 12:15 hranice.geojson
+-rw-r--r--  1 runner runner    397116 Dec 13 12:15 hranice.pbf
+-rw-r--r--  1 runner runner     17383 Dec 13 12:15 koridor.geojson
+-rw-r--r--  1 runner runner    238030 Dec 13 12:15 oblast.geojson
+-rw-r--r--  1 runner runner 192570513 Dec 13 12:15 okres.geojsonseq
+-rw-r--r--  1 runner runner  22127024 Dec 13 12:15 okres.pbf
 bbox [ 49.6886, 14.7225, 50.5703, 15.6075 ]
-načteno 396928 prvků OSM, 200976 mapových prvků
+načteno 396951 prvků OSM, 200986 mapových prvků
 neelektrizované tratě: 509 úseků, víc kolejí vedle sebe: 872 úseků
-hotovo: 1776 dlaždic (největší 167 kB), přehled 554 kB, celkem 36.2 MB, 1939 míst, 578 obcí, 1035 zastávek
+hotovo: 1776 dlaždic (největší 167 kB), přehled 554 kB, celkem 36.2 MB, 1945 míst, 578 obcí, 1035 zastávek
