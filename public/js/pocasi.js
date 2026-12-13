@@ -2,7 +2,7 @@
 // středu území). Sníh a déšť se kreslí jako částice přes mapu i kabinu, v noci se mapa ztmaví a vozidla svítí.
 
 const STRED = { lat: 49.95, lon: 15.27 }; // Kutná Hora
-const URL_POCASI = `https://api.open-meteo.com/v1/forecast?latitude=${STRED.lat}&longitude=${STRED.lon}&current=weather_code,is_day,temperature_2m,wind_speed_10m&timezone=Europe%2FPrague`;
+const URL_POCASI = `https://api.open-meteo.com/v1/forecast?latitude=${STRED.lat}&longitude=${STRED.lon}&current=weather_code,is_day,temperature_2m,wind_speed_10m,precipitation,rain,showers,snowfall&timezone=Europe%2FPrague`;
 
 // kód počasí WMO → druh srážek
 export function druhPocasi(kod) {
@@ -12,6 +12,15 @@ export function druhPocasi(kod) {
   if ([45, 48].includes(kod)) return 'mlha';
   if ([2, 3].includes(kod)) return 'zatazeno';
   return 'jasno';
+}
+// Model počasí u nuly často hlásí déšť, i když ve skutečnosti sněží: při teplotě do 2 °C nebo hlášeném
+// sněžení (snowfall) bereme srážky jako sníh; srážky bez kódu srážek (mrholení v modelu) také započítáme.
+export function upresni(druh, c = {}) {
+  const t = Number(c.temperature_2m), srazky = (c.precipitation || 0) > 0 || (c.rain || 0) > 0 || (c.showers || 0) > 0;
+  if ((c.snowfall || 0) > 0) return 'snih';
+  if ((druh === 'dest' || srazky) && Number.isFinite(t) && t <= 2) return 'snih';
+  if (srazky && (druh === 'jasno' || druh === 'zatazeno')) return 'dest';
+  return druh;
 }
 const SILA = k => ([75, 86, 65, 82, 67, 57, 99].includes(k) ? 1 : [73, 63, 81, 55, 85, 96, 95].includes(k) ? 0.7 : 0.45);
 const IKONA = { snih: '❄️', dest: '🌧️', bourka: '⛈️', mlha: '🌫️', zatazeno: '☁️', jasno: '☀️' };
@@ -31,7 +40,7 @@ export async function nactiPocasi() {
   try {
     const r = await fetch(URL_POCASI); if (!r.ok) throw new Error();
     const c = (await r.json()).current;
-    P.druh = druhPocasi(c.weather_code); P.sila = SILA(c.weather_code); P.noc = c.is_day === 0;
+    P.druh = upresni(druhPocasi(c.weather_code), c); P.sila = SILA(c.weather_code); P.noc = c.is_day === 0;
     P.teplota = Math.round(c.temperature_2m); P.vitr = c.wind_speed_10m || 0; P.nacteno = true;
   } catch { P.noc = jeNoc(); }
   P.ikona = P.noc && P.druh === 'jasno' ? '🌙' : IKONA[P.druh];

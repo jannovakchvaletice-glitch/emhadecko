@@ -28,6 +28,10 @@ test('počasí a noc', async () => {
   assert.equal(druhPocasi(73), 'snih');
   assert.equal(druhPocasi(61), 'dest');
   assert.equal(druhPocasi(0), 'jasno');
+  const { upresni } = await import('../public/js/pocasi.js');
+  assert.equal(upresni('dest', { temperature_2m: 2, precipitation: 0.2 }), 'snih');
+  assert.equal(upresni('dest', { temperature_2m: 6, precipitation: 0.2 }), 'dest');
+  assert.equal(upresni('zatazeno', { temperature_2m: 4, snowfall: 0.1 }), 'snih');
   assert.ok(jeNoc(new Date('2026-12-13T22:00:00Z')));
   assert.ok(!jeNoc(new Date('2026-12-13T11:00:00Z')));
   assert.ok(jeNoc(new Date('2026-12-13T16:00:00Z')));   // v prosinci po 17. hodině tma

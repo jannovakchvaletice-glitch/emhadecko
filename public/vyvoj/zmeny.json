@@ -1,6 +1,13 @@
 {
   "verze": [
     {
+      "verze": "1.8",
+      "datum": "2026-12-13",
+      "zmeny": [
+        "Počasí: když kolem nuly padají srážky, hra ukáže sníh (předpověď u nuly často hlásí déšť, i když sněží)."
+      ]
+    },
+    {
       "verze": "1.7",
       "datum": "2026-12-13",
       "zmeny": [

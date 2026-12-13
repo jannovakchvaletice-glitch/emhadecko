@@ -33,7 +33,7 @@ async function main() {
   console.log('bbox', bbox);
 
   const feats = border.map(pts => ({ c: 'H', pts, tags: {} }));
-  const poi = [], obce = [], stopsRaw = [], seen = new Set(), neel = [];
+  const poi = [], obce = [], stopsRaw = [], seen = new Set(), neel = [], koleje = [];
   let n = 0;
   const rl = createInterface({ input: createReadStream(dataSoubor, 'utf8'), crlfDelay: Infinity });
   for await (let line of rl) {
@@ -59,6 +59,7 @@ async function main() {
     else for (const l of lines(g)) feats.push({ c, pts: ll(l), tags: t });
     // neelektrizované tratě (pro odhad motoráku na mapě)
     if (c === 'r' && t.electrified === 'no') for (const l of lines(g)) neel.push(ll(l));
+    if (c === 'r') for (const l of lines(g)) koleje.push(ll(l));
   }
   console.log(`načteno ${n} prvků OSM, ${feats.length} mapových prvků`);
   const stops = mergeStops(stopsRaw);
@@ -73,8 +74,37 @@ async function main() {
   await put('poi.json', { v: 1, poi, obce });
   await put('zastavky.json', { v: 1, st: stops });
   await put('neelektro.json', { v: 1, l: neel.map(p => encode(simplify(p, 15))) });
+  const vice = viceKolejne(koleje);
+  await put('vicekolej.json', { v: 1, l: vice.map(p => encode(simplify(p, 10))) });
+  console.log(`neelektrizované tratě: ${neel.length} úseků, víc kolejí vedle sebe: ${vice.length} úseků`);
   await put('meta.json', { v: 1, nazev: OKRES, bbox, tile: TILE, tiles: [...tiles.keys()].sort(), poi: poi.length, zastavky: stops.length, vytvoreno: new Date().toISOString(), zdroj: '© přispěvatelé OpenStreetMap (ODbL), balík Geofabrik' });
   console.log(`hotovo: ${tiles.size} dlaždic (největší ${(maxTile / 1024).toFixed(0)} kB), přehled ${(ovB / 1024).toFixed(0)} kB, celkem ${(bytes / 1048576).toFixed(1)} MB, ${poi.length} míst, ${obce.length} obcí, ${stops.length} zastávek`);
+}
+
+// Úseky, kde vedle koleje vede další souběžná kolej (dvoukolejné a vícekolejné tratě, stanice).
+// V OpenStreetMap se v ČR každá kolej kreslí zvlášť, takže stačí najít souběžnou kolej 3–9 m vedle.
+function viceKolejne(linie) {
+  const lat0 = 50, kx = Math.cos(lat0 * Math.PI / 180) * 111320, ky = 111320, G = 50;
+  const xy = ([la, lo]) => [lo * kx, la * ky];
+  const segs = [], mriz = new Map();
+  linie.forEach((l, li) => { for (let i = 1; i < l.length; i++) { const a = xy(l[i - 1]), b = xy(l[i]); const sg = { li, a, b }; segs.push(sg);
+    for (const [x, y] of [a, b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]]) { const k = Math.floor(x / G) + ',' + Math.floor(y / G); let m = mriz.get(k); if (!m) mriz.set(k, m = new Set()); m.add(sg); } } });
+  const vzd = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)); return Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy); };
+  const out = []; let beh = null;
+  linie.forEach((l, li) => {
+    beh = null;
+    for (let i = 1; i < l.length; i++) {
+      const a = xy(l[i - 1]), b = xy(l[i]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d = [b[0] - a[0], b[1] - a[1]], dl = Math.hypot(...d) || 1;
+      let souběh = false;
+      for (let gx = -1; gx <= 1 && !souběh; gx++) for (let gy = -1; gy <= 1 && !souběh; gy++) {
+        const c = mriz.get((Math.floor(m[0] / G) + gx) + ',' + (Math.floor(m[1] / G) + gy)); if (!c) continue;
+        for (const sg of c) { if (sg.li === li) continue; const e = [sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]], el = Math.hypot(...e) || 1;
+          if (Math.abs((d[0] * e[0] + d[1] * e[1]) / dl / el) < 0.94) continue; const v = vzd(m, sg.a, sg.b); if (v > 2.5 && v < 9) { souběh = true; break; } }
+      }
+      if (souběh) { if (!beh) { beh = [l[i - 1]]; out.push(beh); } beh.push(l[i]); } else beh = null;
+    }
+  });
+  return out.filter(p => p.length > 1);
 }
 
 main().catch(e => { console.error(e); process.exit(1); });
