@@ -4,6 +4,7 @@
       "verze": "1.10",
       "datum": "2026-12-13",
       "zmeny": [
+        "Kabina: protijedoucí autobusy a vlaky jsou správně vlevo (jezdí se vpravo); stejně tak vedlejší kolej a střed silnice.",
         "Kabina: na hlavních tratích mimo území mapy (např. Kolín – Praha) je vidět vedlejší kolej a protijedoucí vlaky.",
         "Mapová data se stahují i ze záložního zdroje, když hlavní není dostupný (kvůli tomu se zatím nespočítaly dvoukolejné tratě)."
       ]

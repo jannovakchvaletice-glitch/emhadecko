@@ -223,7 +223,7 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     const posun = o => S.map((p, i) => {
       const q2 = S[Math.min(S.length - 1, i + 1)], p0 = S[Math.max(0, i - 1)];
       let dx = q2[0] - p0[0], dz = q2[1] - p0[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-      return [p[0] - dz * o, p[1] + dx * o, p[2]];
+      return [p[0] + dz * o, p[1] - dx * o, p[2]];   // (dz, −dx) = směr vpravo od směru jízdy
     });
     const usekPasu = (A, B, barva, maska) => {
       ctx.fillStyle = barva;
