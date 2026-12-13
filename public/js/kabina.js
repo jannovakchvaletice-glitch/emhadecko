@@ -243,7 +243,9 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     };
     const VLEVO_KOLEJ = -4.5, VLEVO_PRUH = -3.6;
     // vedlejší kolej vlevo: kde OpenStreetMap ukazuje souběžnou kolej (dvoukolejka) a ve stanicích (míjení na jednokolejce)
-    const vedle = vlak ? S.map(([, , w]) => { const p = bodNa(T, w); return naViceKolej(p[0], p[1]) || T.zs.some(zz => Math.abs(zz.s - w) < 170); }) : null;
+    // mimo území s mapovými daty (např. Kolín – Praha za hranicí okresu) počet kolejí neznáme: hlavní tratě z oblasti
+    // jsou dvoukolejné, proto tam vedlejší kolej kreslíme
+    const vedle = vlak ? S.map(([, , w]) => { const p = bodNa(T, w); return naViceKolej(p[0], p[1]) || !svet.naMape(p[0], p[1]) || T.zs.some(zz => Math.abs(zz.s - w) < 170); }) : null;
     if (vlak) {
       if (vedle.some(Boolean)) {
         usekPasu(posun(VLEVO_KOLEJ - 2.1), posun(VLEVO_KOLEJ + 2.1), '#c9c0ae', vedle);

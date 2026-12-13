@@ -43,7 +43,13 @@ jobs:
           : > $GITHUB_WORKSPACE/scripts/okres-posledni-beh.log
           mkdir -p /tmp/osm && cd /tmp/osm
           {
-            curl -fsSL --retry 6 --retry-all-errors --retry-delay 20 --connect-timeout 30 -o cz.pbf https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
+            # balík ČR: Geofabrik, při nedostupnosti zrcadlo openstreetmap.fr
+            ok=0
+            for url in https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf https://download.openstreetmap.fr/extracts/europe/czech_republic-latest.osm.pbf; do
+              if curl -fsSL --retry 3 --retry-all-errors --retry-delay 15 --connect-timeout 30 -o cz.pbf "$url"; then echo "staženo z $url"; ok=1; break; fi
+              echo "nedostupné: $url"
+            done
+            [ "$ok" = 1 ]
             ls -la cz.pbf
             osmium getid -r -t cz.pbf $OKRES_RELACE -o hranice.pbf
             osmium export hranice.pbf --geometry-types=polygon -o hranice.geojson
