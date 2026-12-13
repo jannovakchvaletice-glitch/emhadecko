@@ -63,7 +63,7 @@ const neelektro = vytvorMriz(), vicekolej = vytvorMriz();
 export const nastavNeelektro = u => neelektro.nastav(u);
 export const naNeelektro = (x, y, tol = 40) => neelektro.blizko(x, y, tol);
 export const nastavViceKolej = u => vicekolej.nastav(u);
-export const naViceKolej = (x, y, tol = 12) => vicekolej.blizko(x, y, tol);
+export const naViceKolej = (x, y, tol = 18) => vicekolej.blizko(x, y, tol);
 
 // podrobnosti spoje z jízdního řádu (číslo vlaku, dopravce) – doplní se, když hráč na vlak ťukne
 const zname = new Map();
