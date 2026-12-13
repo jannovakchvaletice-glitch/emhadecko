@@ -35,7 +35,12 @@ jobs:
           node-version: 22
       - name: Nástroj osmium a knihovny pro plochy
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          for i in 1 2 3 4; do
+            sudo apt-get update -qq || true
+            sudo apt-get install -y -qq osmium-tool && break
+            echo "instalace osmium selhala, zkouším znovu ($i)"; sleep 30
+          done
+          osmium --version
           npm i --no-save --no-package-lock --no-audit --no-fund @turf/buffer@7 @turf/union@7 @turf/helpers@7 @turf/simplify@7
       - name: Stažení a výřez dat OSM
         run: |
