@@ -16,3 +16,12 @@
   Cache-Control: public, max-age=31536000, immutable
 /sw.js
   Cache-Control: no-cache
+# aplikace se vždy ověřuje na serveru, aby se nová verze projevila hned (i v aplikaci nainstalované na ploše)
+/js/*
+  Cache-Control: no-cache
+/css/*
+  Cache-Control: no-cache
+/hra/*
+  Cache-Control: no-cache
+/vyvoj/*
+  Cache-Control: no-cache

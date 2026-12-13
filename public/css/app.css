@@ -189,3 +189,7 @@ body.na-strance #mapa{filter:saturate(.5) opacity(.6)}
 #nacitani .tocka{width:16px;height:16px;border-radius:50%;border:3px solid #e9dcc0;border-top-color:var(--acc,#d9653b);animation:toc .8s linear infinite}
 @keyframes toc{to{transform:rotate(360deg)}}
 body.v-kabine #nacitani{display:none}
+
+/* nabídka nové verze */
+.aktualizace{position:fixed;left:var(--m3);right:var(--m3);top:calc(env(safe-area-inset-top) + var(--m3));z-index:60;display:flex;align-items:center;gap:var(--m3);background:#fff6d8;border:2px solid #d9a12c;border-radius:var(--r);padding:var(--m2) var(--m3);box-shadow:2px 3px 0 rgba(107,79,58,.25);font-weight:800}
+.aktualizace span{flex:1}.aktualizace button{width:auto;min-height:40px;padding:0 var(--m4);margin:0}

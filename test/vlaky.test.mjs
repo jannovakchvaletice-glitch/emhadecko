@@ -36,3 +36,10 @@ test('počasí a noc', async () => {
   assert.ok(!jeNoc(new Date('2026-12-13T11:00:00Z')));
   assert.ok(jeNoc(new Date('2026-12-13T16:00:00Z')));   // v prosinci po 17. hodině tma
 });
+
+test('číslo verze aplikace odpovídá přehledu změn', async () => {
+  const { VERZE_APP } = await import('../public/js/verze.js');
+  const { readFileSync } = await import('node:fs');
+  const z = JSON.parse(readFileSync(new URL('../public/vyvoj/zmeny.json', import.meta.url)));
+  assert.equal(z.verze[0].verze, VERZE_APP);
+});

@@ -1,8 +1,8 @@
 // Service worker: aplikace a mapová data fungují i se slabým signálem; živá data (/api) vždy ze sítě.
-const VERZE = 'emhadecko-v10';
+const VERZE = 'emhadecko-v11';
 const DATA = 'emhadecko-data-2';   // dlaždice mají v adrese verzi dat (?v=…); starší mezipaměť dat se smaže
 const SHELL = ['/', '/hra/', '/css/pisma.css', '/css/uvod.css', '/css/app.css', '/js/app.js', '/js/mapa.js', '/js/svet.js', '/js/provoz.js', '/js/geo.js', '/js/styl.js', '/js/hra.js', '/js/venku.js',
-  '/js/api.js', '/js/ulozeni.js', '/js/pojmy.js', '/js/ukoly.js', '/js/cesta.js', '/js/jizdenky.js', '/js/sdileni.js', '/js/kabina.js', '/js/vlaky.js', '/js/pocasi.js', '/vyvoj/', '/js/vendor/qrcode.mjs', '/manifest.json', '/icon-192.png',
+  '/js/api.js', '/js/ulozeni.js', '/js/pojmy.js', '/js/ukoly.js', '/js/cesta.js', '/js/jizdenky.js', '/js/sdileni.js', '/js/kabina.js', '/js/vlaky.js', '/js/pocasi.js', '/js/verze.js', '/vyvoj/', '/js/vendor/qrcode.mjs', '/manifest.json', '/icon-192.png',
   '/fonts/patrick-hand-latin-400-normal.woff2', '/fonts/patrick-hand-latin-ext-400-normal.woff2',
   '/fonts/nunito-latin-400-normal.woff2', '/fonts/nunito-latin-ext-400-normal.woff2', '/fonts/nunito-latin-800-normal.woff2', '/fonts/nunito-latin-ext-800-normal.woff2'];
 
@@ -26,7 +26,8 @@ self.addEventListener('fetch', e => {
     return;
   }
   // aplikace: nejdřív síť (aby se nová verze projevila hned), bez sítě z mezipaměti
-  e.respondWith(fetch(e.request).then(r => { if (r.ok) caches.open(VERZE).then(c => c.put(e.request, r.clone())); return r; })
+  // cache: 'no-cache' – vždy se zeptat serveru (jinak by prohlížeč mohl vrátit starou verzi ze své mezipaměti)
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) caches.open(VERZE).then(c => c.put(e.request, r.clone())); return r; })
     .catch(() => caches.match(e.request).then(r => r || caches.match(u.pathname.startsWith('/hra') ? '/hra/' : '/'))));
 });
 

@@ -12,6 +12,7 @@ import { pruvodceJizdenkou } from './jizdenky.js';
 import { vytvorKabinu, KROKY, slovne } from './kabina.js';
 import { decode } from './geo.js';
 import { P as POCASI, hlidejPocasi } from './pocasi.js';
+import { VERZE_APP } from './verze.js';
 import { STYL, kategorie, stylVlaku, zapamatuj, neznamy, nastavNeelektro, nastavViceKolej, dopravceCesky } from './vlaky.js';
 import { esc, jmeno, hhmm } from './cesta.js';
 
@@ -405,6 +406,39 @@ async function start() {
   setInterval(doplnVlaky, 2500);
   document.fonts?.load('400 20px "Patrick Hand"');
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  hlidejAktualizace();
+}
+/* ---------- aktualizace nainstalované aplikace ----------
+ * Aplikace z plochy telefonu zůstává dlouho otevřená na pozadí, takže by novou verzi nenačetla.
+ * Proto při každém návratu do aplikace (a jednou za 10 min) zkontroluje číslo verze na serveru;
+ * je-li novější, nabídne aktualizaci (nebo ji provede sama, když zrovna nikdo nejede). */
+const novejsi = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+async function aktualizovat() {
+  try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) await reg.update(); } catch { /* bez service workeru */ }
+  try { for (const k of await caches.keys()) if (!k.includes('data')) await caches.delete(k); } catch { /* bez mezipaměti */ }
+  location.reload();
+}
+let nabidnuto = false;
+async function zkontrolujVerzi() {
+  if (nabidnuto || !navigator.onLine) return;
+  try {
+    const j = await fetch('/vyvoj/zmeny.json', { cache: 'no-store' }).then(r => r.json());
+    const nova = j.verze && j.verze[0] && j.verze[0].verze;
+    if (!nova || !novejsi(nova, VERZE_APP)) return;
+    // nikdo nejede → rovnou načíst novou verzi (nejvýš jednou za 10 min, aby se při chybě mezipaměti nenačítala dokola)
+    let posl = 0; try { posl = +sessionStorage.getItem('emh-aktualizace') || 0; } catch { /* bez úložiště */ }
+    if (!jizda && !venku.bezi() && Date.now() - posl > 10 * 60_000) { try { sessionStorage.setItem('emh-aktualizace', Date.now()); } catch { /* */ } aktualizovat(); return; }
+    nabidnuto = true;
+    const b = document.createElement('div'); b.className = 'aktualizace';
+    b.innerHTML = `<span>Je tu nová verze ${esc(nova)}.</span><button class="hlavni">Aktualizovat</button>`;
+    b.querySelector('button').onclick = aktualizovat;
+    document.body.appendChild(b);
+  } catch { /* zkusí se příště */ }
+}
+function hlidejAktualizace() {
+  zkontrolujVerzi();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) zkontrolujVerzi(); });
+  setInterval(zkontrolujVerzi, 10 * 60_000);
 }
 window.emhadecko = { svet, provoz, mapa, cam: mapa.cam }; // pro ladění v konzoli
 start();

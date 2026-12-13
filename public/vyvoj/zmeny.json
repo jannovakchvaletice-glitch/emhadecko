@@ -1,6 +1,13 @@
 {
   "verze": [
     {
+      "verze": "1.9",
+      "datum": "2026-12-13",
+      "zmeny": [
+        "Aplikace nainstalovaná na ploše telefonu se sama aktualizuje: při návratu do ní zkontroluje, jestli nevyšla nová verze. Když zrovna nejedete, načte ji hned, jinak nabídne tlačítko Aktualizovat."
+      ]
+    },
+    {
       "verze": "1.8",
       "datum": "2026-12-13",
       "zmeny": [
