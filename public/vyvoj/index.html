@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>emhadecko – vývoj a novinky</title>
+<meta name="description" content="Číslo verze hry emhadecko a přehled změn.">
+<meta name="theme-color" content="#fbf3df">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/css/pisma.css">
+<link rel="stylesheet" href="/css/uvod.css">
+<style>
+.verze{padding:var(--m5)}
+.verze+.verze{margin-top:var(--m4)}
+.verze h2{font-size:30px;margin:0 0 var(--m1)}
+.verze .kdy{color:var(--seda);font-weight:700;font-size:15px;margin:0 0 var(--m3)}
+.verze ul{padding-left:22px;margin:0}.verze li{margin:0 0 var(--m2)}
+.aktualni{border-color:var(--acc);background:#fff1e6}
+.aktualni h2{color:var(--acc)}
+.stitek-v{display:inline-block;background:var(--acc);color:#fff;border-radius:999px;padding:2px 12px;font-size:14px;font-weight:800;vertical-align:middle;margin-left:var(--m2)}
+</style>
+</head>
+<body>
+<div class="obal">
+  <header class="lista"><a class="logo" href="/"><svg width="40" height="40" viewBox="0 0 80 80" aria-hidden="true"><rect x="8" y="10" width="64" height="52" rx="16" fill="#f2b134" stroke="#4a3628" stroke-width="3"/><rect x="16" y="18" width="48" height="16" rx="6" fill="#dff3ff" stroke="#4a3628" stroke-width="2.5"/><circle cx="29" cy="45" r="6" fill="#fff" stroke="#4a3628" stroke-width="2.5"/><circle cx="51" cy="45" r="6" fill="#fff" stroke="#4a3628" stroke-width="2.5"/><circle cx="30" cy="46" r="2.6" fill="#4a3628"/><circle cx="52" cy="46" r="2.6" fill="#4a3628"/><path d="M34 54q6 5 12 0" fill="none" stroke="#4a3628" stroke-width="2.5" stroke-linecap="round"/><circle cx="22" cy="65" r="7" fill="#4a3628"/><circle cx="58" cy="65" r="7" fill="#4a3628"/></svg>emhadecko</a>
+    <nav><a href="/">Úvod</a><a href="/hra/">Hrát</a></nav></header>
+  <section>
+    <h2>Vývoj a novinky</h2>
+    <p id="uvod">Načítám…</p>
+    <div id="seznam"></div>
+    <p class="dalsi-hrat"><a class="tl hlavni" href="/hra/">Hrát ▸</a></p>
+  </section>
+</div>
+<script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const datum = d => { const [r, m, den] = d.split('-'); return `${+den}. ${+m}. ${r}`; };
+fetch('/vyvoj/zmeny.json', { cache: 'no-cache' }).then(r => r.json()).then(({ verze }) => {
+  const [akt, pred] = verze;
+  document.getElementById('uvod').innerHTML = `Aktuální verze je <b>${esc(akt.verze)}</b> z ${datum(akt.datum)}.` + (pred ? ` Níže je, co se změnilo oproti verzi ${esc(pred.verze)}, a pod tím celá historie.` : '');
+  document.getElementById('seznam').innerHTML = verze.map((v, i) => `<article class="karta verze${i ? '' : ' aktualni'}">
+    <h2>Verze ${esc(v.verze)}${i ? '' : '<span class="stitek-v">aktuální</span>'}</h2>
+    <p class="kdy">${datum(v.datum)}${verze[i + 1] ? ` · změny oproti verzi ${esc(verze[i + 1].verze)}` : ''}</p>
+    <ul>${v.zmeny.map(z => `<li>${esc(z)}</li>`).join('')}</ul></article>`).join('');
+}).catch(() => { document.getElementById('uvod').textContent = 'Přehled změn se nepodařilo načíst.'; });
+</script>
+</body>
+</html>

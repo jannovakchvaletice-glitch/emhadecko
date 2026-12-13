@@ -1,0 +1,40 @@
+{
+  "verze": [
+    { "verze": "1.6", "datum": "2026-12-13", "zmeny": [
+      "Mapa se zobrazí i na telefonech a tabletech, kde ji prohlížeč někdy přestal kreslit (prázdná mapa a zamračený obrázek vlevo nahoře). Mapa si v tom případě sama založí nové plátno a přepne se do úspornějšího režimu.",
+      "Nová stránka Vývoj s číslem verze a přehledem změn."
+    ]},
+    { "verze": "1.5", "datum": "2026-12-12", "zmeny": [
+      "Hlasové pokyny při řízení: zastávka se ohlásí jen dvakrát (předem a při zastavení), u rychlých vlaků dřív.",
+      "Hlas vyslovuje jednotky celými slovy („300 metrů“ místo „300 em“).",
+      "Pokyny popisují, co dělá řidič, místo pokynů, které nešlo splnit.",
+      "Názvy zastávek s mezerou za čárkou (Kutná Hora, Sedlec, Čechova).",
+      "Hra funguje na adrese emhadecko.online i www.emhadecko.online.",
+      "Hlášení při načítání mapy, ulic a spojů."
+    ]},
+    { "verze": "1.4", "datum": "2026-12-12", "zmeny": [
+      "Plynulejší posouvání mapy a pohled z kabiny bez problikávání.",
+      "Úprava úvodní stránky: jednotné mezery, stejně velká tlačítka, kratší stránka na telefonu."
+    ]},
+    { "verze": "1.3", "datum": "2026-12-12", "zmeny": [
+      "Svézt se: jízda kterýmkoli vlakem nebo autobusem z mapy s pohledem z kabiny.",
+      "Řídit: kabina s volantem, blinkry, dveřmi a tachometrem; vozidlo jede samo podle jízdního řádu."
+    ]},
+    { "verze": "1.2", "datum": "2026-12-12", "zmeny": [
+      "Sdílení cesty s rodičem přes QR kód, šifrované přímo v telefonu.",
+      "Připomínky dítěti, když během cesty odejde z aplikace.",
+      "Pojedu tímhle spojem: z jízdního řádu zastávky rovnou do hry venku.",
+      "Pěší navigace s odbočkami, kde nejede žádný spoj.",
+      "Nové oblasti: Chvaletice, Kojice a trať Roztoky u Jilemnice – Kolín.",
+      "Víc míst (obchody, hřiště, lékárny…) ve všech městech a vesnicích.",
+      "Úvodní stránka s informacemi pro rodiče, bezpečností dat a instalací; hra je na /hra/."
+    ]},
+    { "verze": "1.1", "datum": "2026-12-11", "zmeny": [
+      "Okres Kolín včetně MHD Kolín a nové úkoly.",
+      "Odznak Mistr mapy."
+    ]},
+    { "verze": "1.0", "datum": "2026-12-06", "zmeny": [
+      "První verze: mapa okresu Kutná Hora s živými vlaky a autobusy, jízdní řád zastávek, plánovací úkoly ve čtyřech úrovních, hra venku, vlastní místa a odznaky."
+    ]}
+  ]
+}

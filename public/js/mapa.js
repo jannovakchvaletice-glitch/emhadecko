@@ -4,8 +4,12 @@ import { C, patterns, POI, POI_PORADI, iconPath } from './styl.js';
 const S_MIN = 0.008, S_MAX = 3;
 
 export function vytvorMapu(cv, svet, provoz) {
-  const ctx = cv.getContext('2d');
-  const base = document.createElement('canvas'), bctx = base.getContext('2d');
+  // plátna jsou vyměnitelná: když prohlížeč kreslení zablokuje (ztráta kontextu – u telefonů s málo pamětí
+  // pro grafiku), mapa si založí nová plátna a přejde do úspornějšího režimu (nižší rozlišení, bez okraje)
+  let ctx = cv.getContext('2d', { alpha: false });
+  let base = document.createElement('canvas'), bctx = base.getContext('2d', { alpha: false });
+  let usporne = false, ztraty = 0;
+  try { usporne = sessionStorage.getItem('emh-mapa-usporne') === '1'; } catch { /* bez úložiště */ }
   const cam = { x: 0, y: 0, s: 0.05 };
   const filtr = { vlak: true, bus: true, mhd: true, mista: true };
   let W = 0, H = 0, dpr = 1, pat = patterns(bctx), baseKey = '', ver = 0, anim = null;
@@ -13,7 +17,20 @@ export function vytvorMapu(cv, svet, provoz) {
   let OKRAJ = 0, bc = null, pohyb = 0, posledni = 0;
   // když telefon (málo paměti, mnoho otevřených karet) zahodí obsah plátna, po obnovení vše nakreslit znovu
   const obnov = () => { pat = patterns(bctx); baseKey = ''; bc = null; };
-  for (const c of [cv, base]) { c.addEventListener('contextrestored', obnov); c.addEventListener('contextlost', e => e.preventDefault()); }
+  const hlidej = c => { c.addEventListener('contextrestored', obnov); c.addEventListener('contextlost', e => e.preventDefault()); };
+  hlidej(cv); hlidej(base);
+  const ztraceno = c => !!(c && c.isContextLost && c.isContextLost());
+  function novaPlatna() {
+    ztraty++; usporne = true;
+    try { sessionStorage.setItem('emh-mapa-usporne', '1'); } catch { /* bez úložiště */ }
+    const nove = document.createElement('canvas');
+    for (const a of cv.attributes) nove.setAttribute(a.name, a.value);
+    cv.replaceWith(nove); cv = nove; ctx = cv.getContext('2d', { alpha: false }); hlidej(cv); napoj(cv);
+    base = document.createElement('canvas'); bctx = base.getContext('2d', { alpha: false }); hlidej(base);
+    pat = patterns(bctx); W = 0; H = 0; bc = null; baseKey = '';
+    resize(); clamp();
+    console.warn('mapa: prohlížeč zahodil plátno, založeno nové (úsporný režim)', ztraty);
+  }
   let chybaPodkladu = 0;
   const hitList = [];
   const M = {
@@ -32,9 +49,9 @@ export function vytvorMapu(cv, svet, provoz) {
   svet.onChange = () => { ver++; };
 
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, usporne ? 1.5 : 2);
     W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    OKRAJ = Math.round(Math.max(W, H) * 0.2); baseKey = '';
+    OKRAJ = usporne ? 0 : Math.round(Math.max(W, H) * 0.15); baseKey = '';
   }
   const view = () => ({ x0: cam.x - W / 2 / cam.s, x1: cam.x + W / 2 / cam.s, y0: cam.y - H / 2 / cam.s, y1: cam.y + H / 2 / cam.s });
   const toScreen = (x, y) => [(x - cam.x) * cam.s + W / 2, (y - cam.y) * cam.s + H / 2];
@@ -91,6 +108,7 @@ export function vytvorMapu(cv, svet, provoz) {
   function frame(t) {
     requestAnimationFrame(frame);
     if (M.pauza) return;
+    if ((ztraceno(ctx) || ztraceno(bctx)) && ztraty < 5) { novaPlatna(); return; }
     // velikost plátna hlídat i mimo událost resize (telefon může stránku rozvrhnout až později, např. při otevření na pozadí)
     if (cv.clientWidth !== W || cv.clientHeight !== H) {
       const prazdne = !W || !H; resize();
@@ -288,22 +306,25 @@ export function vytvorMapu(cv, svet, provoz) {
 
   /* ---------- ovládání ---------- */
   const ptr = new Map(); let pinch = null, moved = 0, last = null;
-  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; last = [e.clientX, e.clientY]; anim = null; if (ptr.size === 2) pinch = pinchState(); });
-  cv.addEventListener('pointermove', e => {
+  function napoj(el) {
+    el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; last = [e.clientX, e.clientY]; anim = null; if (ptr.size === 2) pinch = pinchState(); });
+    el.addEventListener('pointermove', e => {
     if (!ptr.has(e.pointerId)) return;
     const prev = ptr.get(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]);
     pohyb = performance.now();
     if (ptr.size === 1) { const dx = e.clientX - prev[0], dy = e.clientY - prev[1]; moved += Math.abs(dx) + Math.abs(dy); cam.x -= dx / cam.s; cam.y -= dy / cam.s; clamp(); }
     else if (ptr.size === 2 && pinch) { const n = pinchState(); zoomAt(n.d / pinch.d, n.cx, n.cy); cam.x -= (n.cx - pinch.cx) / cam.s; cam.y -= (n.cy - pinch.cy) / cam.s; clamp(); pinch = n; moved += 10; }
   });
-  const up = e => {
+    const up = e => {
     if (!ptr.has(e.pointerId)) return; ptr.delete(e.pointerId); if (ptr.size < 2) pinch = null;
     if (ptr.size === 0 && moved < 8 && last) tap(last[0], last[1]);
-  };
-  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', e => { e.preventDefault(); pohyb = performance.now(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+    el.addEventListener('dblclick', e => zoomAt(2, e.clientX, e.clientY));
+  }
+  napoj(cv);
   function pinchState() { const [a, b] = [...ptr.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 }; }
-  cv.addEventListener('wheel', e => { e.preventDefault(); pohyb = performance.now(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
-  cv.addEventListener('dblclick', e => zoomAt(2, e.clientX, e.clientY));
   function tap(x, y) {
     let best = null, bd = 1e9;
     // vozidla mají přednost před zastávkou a místem, u kterých zrovna stojí

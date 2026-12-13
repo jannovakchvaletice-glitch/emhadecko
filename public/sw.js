@@ -1,5 +1,5 @@
 // Service worker: aplikace a mapová data fungují i se slabým signálem; živá data (/api) vždy ze sítě.
-const VERZE = 'emhadecko-v8';
+const VERZE = 'emhadecko-v9';
 const DATA = 'emhadecko-data-2';   // dlaždice mají v adrese verzi dat (?v=…); starší mezipaměť dat se smaže
 const SHELL = ['/', '/hra/', '/css/pisma.css', '/css/uvod.css', '/css/app.css', '/js/app.js', '/js/mapa.js', '/js/svet.js', '/js/provoz.js', '/js/geo.js', '/js/styl.js', '/js/hra.js', '/js/venku.js',
   '/js/api.js', '/js/ulozeni.js', '/js/pojmy.js', '/js/ukoly.js', '/js/cesta.js', '/js/jizdenky.js', '/js/sdileni.js', '/js/kabina.js', '/js/vendor/qrcode.mjs', '/manifest.json', '/icon-192.png',
