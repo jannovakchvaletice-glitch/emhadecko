@@ -12,7 +12,7 @@ import { pruvodceJizdenkou } from './jizdenky.js';
 import { vytvorKabinu, KROKY, slovne } from './kabina.js';
 import { decode } from './geo.js';
 import { P as POCASI, hlidejPocasi } from './pocasi.js';
-import { STYL, kategorie, stylVlaku, zapamatuj, neznamy, nastavNeelektro, dopravceCesky } from './vlaky.js';
+import { STYL, kategorie, stylVlaku, zapamatuj, neznamy, nastavNeelektro, nastavViceKolej, dopravceCesky } from './vlaky.js';
 import { esc, jmeno, hhmm } from './cesta.js';
 
 const $ = id => document.getElementById(id);
@@ -373,12 +373,12 @@ setInterval(() => { $('pocet').textContent = (mapa.stav || 'načítám…') + (P
 
 // neelektrizované tratě z mapových dat → odhad motoráku na mapě
 async function nactiNeelektro() {
-  try {
-    const r = await fetch(svet.base + 'neelektro.json?v=' + encodeURIComponent(svet.meta.vytvoreno || ''));
-    if (!r.ok) return;
-    const j = await r.json(), P = svet.proj;
-    nastavNeelektro(j.l.map(e => decode(e).map(([la, lo]) => [P.x(lo), P.y(la)])));
-  } catch { /* bez odhadu motoráků */ }
+  const P = svet.proj, v = '?v=' + encodeURIComponent(svet.meta.vytvoreno || '');
+  const nacti = async (soubor, nastav) => {
+    try { const r = await fetch(svet.base + soubor + v); if (!r.ok) return; const j = await r.json(); nastav(j.l.map(e => decode(e).map(([la, lo]) => [P.x(lo), P.y(la)]))); } catch { /* bez těchto dat */ }
+  };
+  // neelektrizované tratě → motoráky na mapě; více kolejí vedle sebe → protijedoucí vlaky v kabině
+  await Promise.all([nacti('neelektro.json', nastavNeelektro), nacti('vicekolej.json', nastavViceKolej)]);
 }
 // číslo vlaku a dopravce (barva soupravy) se dozví z detailu spoje – postupně pro vlaky v záběru, šetrně
 let doplneno = 0;

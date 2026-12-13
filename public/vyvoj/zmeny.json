@@ -4,7 +4,10 @@
       "verze": "1.8",
       "datum": "2026-12-13",
       "zmeny": [
-        "Počasí: když kolem nuly padají srážky, hra ukáže sníh (předpověď u nuly často hlásí déšť, i když sněží)."
+        "Počasí: když kolem nuly padají srážky, hra ukáže sníh (předpověď u nuly často hlásí déšť, i když sněží).",
+        "V kabině jsou vidět protijedoucí vlaky a autobusy zepředu, v barvách podle druhu vlaku a dopravce, v noci se světly.",
+        "Na dvoukolejných tratích a ve stanicích je vidět vedlejší kolej; na jednokolejce čeká protijedoucí vlak ve stanici.",
+        "Jezdí se vpravo: autobus jede v pravém pruhu, protijedoucí v levém."
       ]
     },
     {

@@ -27,33 +27,43 @@ export function kategorie({ nazev = '', linka = '', cislo = '', dopravce = '' } 
   return 'osobni';
 }
 
-/* ---------- motorák: osobní a spěšné vlaky na neelektrizované trati ---------- */
+/* ---------- mřížka úseček tratí: neelektrizované tratě (motorák), více kolejí vedle sebe (protijedoucí vlaky) ---------- */
 const MRIZ = 400; // m
-let mriz = null;
-export function nastavNeelektro(useky) { // useky: [[[x,y],…], …] ve světových metrech
-  mriz = new Map();
-  for (const l of useky) for (let i = 1; i < l.length; i++) {
-    const a = l[i - 1], b = l[i];
-    for (const [x, y] of [a, b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]]) {
-      const k = Math.floor(x / MRIZ) + ',' + Math.floor(y / MRIZ);
-      let s = mriz.get(k); if (!s) mriz.set(k, s = []); s.push([a, b]);
-    }
-  }
+function vytvorMriz() {
+  let mriz = null;
+  return {
+    get pripraveno() { return !!mriz; },
+    nastav(useky) { // useky: [[[x,y],…], …] ve světových metrech
+      mriz = new Map();
+      for (const l of useky) for (let i = 1; i < l.length; i++) {
+        const a = l[i - 1], b = l[i];
+        for (const [x, y] of [a, b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]]) {
+          const k = Math.floor(x / MRIZ) + ',' + Math.floor(y / MRIZ);
+          let s = mriz.get(k); if (!s) mriz.set(k, s = []); s.push([a, b]);
+        }
+      }
+    },
+    blizko(x, y, tol) {
+      if (!mriz) return false;
+      const gx = Math.floor(x / MRIZ), gy = Math.floor(y / MRIZ);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+        const s = mriz.get((gx + i) + ',' + (gy + j)); if (!s) continue;
+        for (const [a, b] of s) if (vzdUsek([x, y], a, b) < tol) return true;
+      }
+      return false;
+    },
+  };
 }
 function vzdUsek(p, a, b) {
   const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
   const u = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0;
   return Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy);
 }
-export function naNeelektro(x, y, tol = 40) {
-  if (!mriz) return false;
-  const gx = Math.floor(x / MRIZ), gy = Math.floor(y / MRIZ);
-  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-    const s = mriz.get((gx + i) + ',' + (gy + j)); if (!s) continue;
-    for (const [a, b] of s) if (vzdUsek([x, y], a, b) < tol) return true;
-  }
-  return false;
-}
+const neelektro = vytvorMriz(), vicekolej = vytvorMriz();
+export const nastavNeelektro = u => neelektro.nastav(u);
+export const naNeelektro = (x, y, tol = 40) => neelektro.blizko(x, y, tol);
+export const nastavViceKolej = u => vicekolej.nastav(u);
+export const naViceKolej = (x, y, tol = 12) => vicekolej.blizko(x, y, tol);
 
 // podrobnosti spoje z jízdního řádu (číslo vlaku, dopravce) – doplní se, když hráč na vlak ťukne
 const zname = new Map();
@@ -66,7 +76,7 @@ export function stylVlaku(v, x, y) {
   let k = kategorie({ nazev: v.nazev, linka: v.linka, cislo: z.cislo, dopravce: z.dopravce });
   if (k === 'osobni' || k === 'spesny') {
     let m = motorakPamet.get(v.id);
-    if (m === undefined && mriz) { m = naNeelektro(x, y); motorakPamet.set(v.id, m); }
+    if (m === undefined && neelektro.pripraveno) { m = naNeelektro(x, y); motorakPamet.set(v.id, m); }
     if (m) k = 'motorak';
   }
   return { k, ...STYL[k], dopravce: dopravceCesky(z.dopravce) };

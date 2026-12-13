@@ -4,6 +4,7 @@
 import { decode } from './geo.js';
 import { jmeno, hhmm, esc } from './cesta.js';
 import { P as POCASI, vytvorSrazky } from './pocasi.js';
+import { stylVlaku, jePID, PID_BUS, naViceKolej } from './vlaky.js';
 const srazkyKabina = vytvorSrazky();
 
 const KROKY = ['Jízda', 'Zastavení', 'Otevření dveří', 'Zavření dveří', 'Odjezd'];
@@ -218,13 +219,43 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
         ctx.lineWidth = Math.max(0.6, sirkaPx * meritko(za) / 40); ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
       }
     };
+    // body posunuté vlevo/vpravo od trasy (o < 0 = vlevo); jezdí se vpravo
+    const posun = o => S.map((p, i) => {
+      const q2 = S[Math.min(S.length - 1, i + 1)], p0 = S[Math.max(0, i - 1)];
+      let dx = q2[0] - p0[0], dz = q2[1] - p0[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      return [p[0] - dz * o, p[1] + dx * o, p[2]];
+    });
+    const usekPasu = (A, B, barva, maska) => {
+      ctx.fillStyle = barva;
+      for (let i = A.length - 1; i > 0; i--) {
+        if (maska && !(maska[i] && maska[i - 1])) continue;
+        const a1 = proj(A[i - 1][0], A[i - 1][1]), a2 = proj(A[i][0], A[i][1]), b2 = proj(B[i][0], B[i][1]), b1 = proj(B[i - 1][0], B[i - 1][1]);
+        ctx.beginPath(); ctx.moveTo(a1[0], a1[1]); ctx.lineTo(a2[0], a2[1]); ctx.lineTo(b2[0], b2[1]); ctx.lineTo(b1[0], b1[1]); ctx.closePath(); ctx.fill();
+      }
+    };
+    const kolejnice = (A, maska) => {
+      ctx.strokeStyle = '#6b7385'; ctx.lineCap = 'round';
+      for (let i = 1; i < A.length; i++) {
+        if (maska && !(maska[i] && maska[i - 1])) continue;
+        const pa = proj(A[i - 1][0], A[i - 1][1]), pb = proj(A[i][0], A[i][1]);
+        ctx.lineWidth = Math.max(0.6, 6 * meritko(A[i - 1][1]) / 40); ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
+      }
+    };
+    const VLEVO_KOLEJ = -4.5, VLEVO_PRUH = -3.6;
+    // vedlejší kolej vlevo: kde OpenStreetMap ukazuje souběžnou kolej (dvoukolejka) a ve stanicích (míjení na jednokolejce)
+    const vedle = vlak ? S.map(([, , w]) => { const p = bodNa(T, w); return naViceKolej(p[0], p[1]) || T.zs.some(zz => Math.abs(zz.s - w) < 170); }) : null;
     if (vlak) {
+      if (vedle.some(Boolean)) {
+        usekPasu(posun(VLEVO_KOLEJ - 2.1), posun(VLEVO_KOLEJ + 2.1), '#c9c0ae', vedle);
+        kolejnice(posun(VLEVO_KOLEJ - 0.72), vedle); kolejnice(posun(VLEVO_KOLEJ + 0.72), vedle);
+      }
       pas(4.2, '#c9c0ae', '#a99f8c');
       for (const [x, z, sw] of S) { if (z > 140 || Math.abs(sw / 3 - Math.round(sw / 3)) > 0.01) continue; const l = proj(x - 1.3, z), r = proj(x + 1.3, z); ctx.strokeStyle = '#8a6f52'; ctx.lineWidth = Math.max(1, meritko(z) * 0.22); ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(r[0], r[1]); ctx.stroke(); }
       cara(-0.72, '#6b7385', 6); cara(0.72, '#6b7385', 6);
     } else {
-      pas(7.5, '#fffbf0', '#cfc3a3');
-      cara(0, '#d9cfb3', 5, true);
+      // silnice: jedeme v pravém pruhu, střed silnice (přerušovaná čára) je vlevo od nás
+      usekPasu(posun(-1.8 - 3.75), posun(-1.8 + 3.75), '#fffbf0');
+      cara(-1.8, '#d9cfb3', 5, true);
       pas(0.8, 'rgba(217,154,30,.55)');   // trasa linky
     }
     // objekty podél trasy: stromy, domy, zastávky – seřazené od nejvzdálenějších; nic nesmí stát na silnici/kolejích
@@ -245,7 +276,7 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
       const pa = bodNa(T, sw), pb = bodNa(T, sw + 5); let nx = -(pb[1] - pa[1]), ny = pb[0] - pa[0]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
       const strana = h1 < 0.5 ? -1 : 1, odst = (vlak ? 9 : 10) + h2 * 22;
       const [x, z] = lok([pa[0] + nx * strana * odst, pa[1] + ny * strana * odst]);
-      if (z > 1 && !naCeste(x, z, vlak ? 6 : 8)) obj.push({ typ: h3 < 0.72 ? 'strom' : 'dum', x, z, h: h2 });
+      if (z > 1 && !naCeste(x, z, vlak ? 7.5 : 8)) obj.push({ typ: h3 < 0.72 ? 'strom' : 'dum', x, z, h: h2 });
     }
     const dalsi = T.zs.find(zz => zz.s > s + 3);
     J.dalsi = dalsi ? { n: dalsi.n, prij: dalsi.prij, d: dalsi.s - s } : null;
@@ -255,11 +286,28 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
       const [x, z] = lok([pa[0] + nx * (vlak ? 3.2 : 5), pa[1] + ny * (vlak ? 3.2 : 5)]);
       if (z > 0.8) obj.push({ typ: 'zastavka', x, z, n: zz.n, prij: zz.prij, dalsi: zz === dalsi });
     }
+    // protijedoucí vlaky a autobusy (a vlaky stojící ve stanici na vedlejší koleji)
+    const tNyni = Date.now();
+    if (!J.okoli || tNyni - J.okoliT > 300) { J.okoli = provoz.polohy(tNyni); J.okoliT = tNyni; }
+    const vlevo = posun(vlak ? VLEVO_KOLEJ : VLEVO_PRUH);
+    for (const q of J.okoli) {
+      if (q.v.id === J.v.id || (q.v.druh === 'vlak') !== vlak) continue;
+      const [x, z] = lok([q.x, q.y]); if (z < 6 || z > 1400) continue;
+      let i = 0, best = 1e9; for (let k = 0; k < S.length; k++) { const d = Math.abs(S[k][1] - z); if (d < best) { best = d; i = k; } }
+      if (best > 30 || Math.abs(x - S[i][0]) > (vlak ? 22 : 14)) continue;           // není na naší trati / silnici
+      const proti = Math.cos(q.a) * fx + Math.sin(q.a) * fy < -0.3;
+      if (!proti && !q.stoji) continue;                                                    // stejným směrem před námi nekreslíme
+      if (vlak && !vedle[i]) continue;                                                     // jednokolejka mimo stanici: potkáme se až ve stanici
+      const st = vlak ? stylVlaku(q.v, q.x, q.y) : q.v.druh === 'bus' && jePID(q.v) ? { ...PID_BUS, celo: 'tupe' } : { barva: q.v.druh === 'mhd' ? '#3e7cb1' : '#f2b134', pruh: null, text: '#4a3628', celo: 'tupe' };
+      obj.push({ typ: 'proti', x: vlevo[i][0], z: vlevo[i][1], q, st, ceka: !!q.stoji });
+    }
     obj.sort((p, q) => q.z - p.z);
     for (const o of obj) {
       const m = meritko(o.z), [sx, sy] = proj(o.x, o.z);
       if (sx < -80 || sx > W + 80) continue;
-      if (o.typ === 'strom') {
+      if (o.typ === 'proti') {
+        celoVozidla(o, m, sx, sy);
+      } else if (o.typ === 'strom') {
         ctx.fillStyle = '#8a6f52'; ctx.fillRect(sx - 0.25 * m, sy - 2.2 * m, 0.5 * m, 2.2 * m);
         ctx.fillStyle = o.h < 0.5 ? '#8fc27a' : '#6fae5c'; ctx.strokeStyle = '#4a8a3a'; ctx.lineWidth = Math.max(0.5, m * 0.08);
         ctx.beginPath(); ctx.arc(sx, sy - 3.4 * m, 1.9 * m, 0, 7); ctx.fill(); ctx.stroke();
@@ -297,6 +345,29 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     palubniDeska(py, palubka);
   }
 
+  // protijedoucí vozidlo zepředu: barvy podle druhu vlaku a dopravce, v noci rozsvícená světla
+  function celoVozidla(o, m, sx, sy) {
+    const vl = J.vlak, w = (vl ? 3.0 : 2.55) * m, h = (vl ? 3.9 : 3.1) * m, st = o.st;
+    const r = st.celo === 'spic' ? w * 0.45 : w * 0.18;
+    ctx.lineWidth = Math.max(0.8, m * 0.08); ctx.strokeStyle = '#4a3628';
+    ctx.fillStyle = st.celo === 'lok' && st.lok ? st.lok : st.barva;
+    ctx.beginPath(); ctx.roundRect(sx - w / 2, sy - h, w, h, [r, r, w * 0.06, w * 0.06]); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = POCASI.noc && !vl ? '#ffe98a' : '#dff3ff';
+    ctx.beginPath(); ctx.roundRect(sx - w * 0.36, sy - h * 0.82, w * 0.72, h * 0.26, w * 0.05); ctx.fill(); ctx.stroke();
+    if (st.pruh) { ctx.fillStyle = st.pruh; ctx.fillRect(sx - w / 2, sy - h * 0.42, w, h * 0.08); }
+    for (const k of [-1, 1]) {
+      const lx = sx + k * w * 0.3, ly = sy - h * 0.18;
+      if (POCASI.noc) { const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, w * 0.5); g.addColorStop(0, 'rgba(255,246,190,.9)'); g.addColorStop(1, 'rgba(255,246,190,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(lx, ly, w * 0.5, 0, 7); ctx.fill(); }
+      ctx.fillStyle = '#fff6c2'; ctx.beginPath(); ctx.arc(lx, ly, Math.max(1, w * 0.08), 0, 7); ctx.fill(); ctx.stroke();
+    }
+    if (m > 1.2) {
+      const fs = Math.max(10, Math.min(15, m * 0.8)); ctx.font = `800 ${fs}px Nunito, system-ui`;
+      const text = o.q.v.linka + (o.ceka ? ' · čeká' : ''), tw = ctx.measureText(text).width + 10, ty = sy - h - fs - 10;
+      ctx.fillStyle = '#fffbf0'; ctx.strokeStyle = '#6b4f3a'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(sx - tw / 2, ty, tw, fs + 6, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#4a3628'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, sx, ty + (fs + 6) / 2 + 1);
+    }
+  }
   function palubniDeska(py, ph) {
     const vlak = J.vlak, p = J.pokyn || {}, blik = Math.floor(Date.now() / 450) % 2 === 0, stoji = !!(J.q && J.q.stoji);
     ctx.fillStyle = '#4a3628'; ctx.beginPath(); ctx.moveTo(0, py + 16); ctx.quadraticCurveTo(W / 2, py - 14, W, py + 16); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
