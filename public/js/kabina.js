@@ -17,11 +17,31 @@ export function pripravTrasu(t, P) {
   const pts = [];
   for (const p of raw) { const l = pts[pts.length - 1]; if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.5) pts.push(p); }
   bezOstnu(pts);
+  const hladke = vyhladit(pts); pts.length = 0; pts.push(...hladke);
   const cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const T = { pts, cum, delka: cum[cum.length - 1] || 0 };
   T.zs = (t.zastavky || []).filter(z => Number.isFinite(z.lat)).map(z => ({ ...z, s: polohaNaTrase(T, P.x(z.lon), P.y(z.lat)).s }));
   return T;
+}
+// tvar trasy z jízdního řádu je lomený (v zatáčkách ostré zlomy) – převzorkovat po 4 m a vyhladit klouzavým
+// průměrem (~30 m), aby koleje i silnice v kabině plynule zatáčely a nelámaly se
+export function vyhladit(pts, krok = 4, okno = 4) {
+  if (pts.length < 3) return pts.slice();
+  const r = [pts[0]];
+  let zbyva = krok;
+  for (let i = 1; i < pts.length; i++) {
+    let [ax, ay] = pts[i - 1]; const [bx, by] = pts[i]; let d = Math.hypot(bx - ax, by - ay);
+    while (d >= zbyva) { const u = zbyva / d; ax += (bx - ax) * u; ay += (by - ay) * u; r.push([ax, ay]); d -= zbyva; zbyva = krok; }
+    zbyva -= d;
+  }
+  const kon = pts[pts.length - 1], lr = r[r.length - 1];
+  if (Math.hypot(kon[0] - lr[0], kon[1] - lr[1]) > 0.5) r.push(kon); else r[r.length - 1] = kon;
+  return r.map((p, i) => {
+    if (i < okno || i >= r.length - okno) return p;
+    let sx = 0, sy = 0; for (let k = -okno; k <= okno; k++) { sx += r[i + k][0]; sy += r[i + k][1]; }
+    return [sx / (2 * okno + 1), sy / (2 * okno + 1)];
+  });
 }
 // tvar trasy u každé zastávky „odskočí“ ke sloupku vedle silnice a zpět – takové krátké ostny se vyhodí
 export function bezOstnu(pts) {
@@ -252,12 +272,16 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
         kolejnice(posun(VLEVO_KOLEJ - 0.72), vedle); kolejnice(posun(VLEVO_KOLEJ + 0.72), vedle);
       }
       pas(4.2, '#c9c0ae', '#a99f8c');
-      for (const [x, z, sw] of S) { if (z > 140 || Math.abs(sw / 3 - Math.round(sw / 3)) > 0.01) continue; const l = proj(x - 1.3, z), r = proj(x + 1.3, z); ctx.strokeStyle = '#8a6f52'; ctx.lineWidth = Math.max(1, meritko(z) * 0.22); ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(r[0], r[1]); ctx.stroke(); }
-      cara(-0.72, '#6b7385', 6); cara(0.72, '#6b7385', 6);
+      // pražce a kolejnice kolmo/souběžně se směrem trati (ne jen posunuté do strany), aby se v zatáčce nelámaly
+      const pl = posun(-1.3), pp = posun(1.3);
+      ctx.strokeStyle = '#8a6f52';
+      S.forEach(([, z, sw], i) => { if (z > 140 || Math.abs(sw / 3 - Math.round(sw / 3)) > 0.01) return; const l = proj(pl[i][0], pl[i][1]), r = proj(pp[i][0], pp[i][1]); ctx.lineWidth = Math.max(1, meritko(z) * 0.22); ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(r[0], r[1]); ctx.stroke(); });
+      kolejnice(posun(-0.72)); kolejnice(posun(0.72));
     } else {
       // silnice: jedeme v pravém pruhu, střed silnice (přerušovaná čára) je vlevo od nás
       usekPasu(posun(-1.8 - 3.75), posun(-1.8 + 3.75), '#fffbf0');
-      cara(-1.8, '#d9cfb3', 5, true);
+      { const st = posun(-1.8); ctx.strokeStyle = '#d9cfb3'; ctx.lineCap = 'round';
+        for (let i = 1; i < st.length; i++) { if (Math.floor(st[i - 1][2] / 6) % 2) continue; const pa = proj(st[i - 1][0], st[i - 1][1]), pb = proj(st[i][0], st[i][1]); ctx.lineWidth = Math.max(0.6, 5 * meritko(st[i - 1][1]) / 40); ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke(); } }
       pas(0.8, 'rgba(217,154,30,.55)');   // trasa linky
     }
     // objekty podél trasy: stromy, domy, zastávky – seřazené od nejvzdálenějších; nic nesmí stát na silnici/kolejích

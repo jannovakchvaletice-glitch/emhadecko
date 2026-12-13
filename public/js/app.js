@@ -435,6 +435,17 @@ async function zkontrolujVerzi() {
     document.body.appendChild(b);
   } catch { /* zkusí se příště */ }
 }
+// klepnutí na logo vlevo nahoře obnoví stránku (načte i případnou novou verzi); během jízdy se nejdřív zeptá
+function obnovStranku() {
+  if (jizda || venku.bezi()) {
+    ui.otevri(`<h2>Obnovit stránku?</h2><p>Probíhající jízda se ukončí.</p><div class="tlacitka"><button class="hlavni" data-a="ano">Obnovit</button><button class="druhe" data-a="ne">Zpět</button></div>`, el => {
+      el.querySelector('[data-a=ano]').onclick = aktualizovat; el.querySelector('[data-a=ne]').onclick = () => ui.zavri();
+    });
+    return;
+  }
+  aktualizovat();
+}
+{ const h = $('hlava'); h.addEventListener('click', obnovStranku); h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); obnovStranku(); } }); }
 function hlidejAktualizace() {
   zkontrolujVerzi();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) zkontrolujVerzi(); });

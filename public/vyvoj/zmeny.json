@@ -1,6 +1,14 @@
 {
   "verze": [
     {
+      "verze": "1.11",
+      "datum": "2026-12-13",
+      "zmeny": [
+        "Kabina: trať i silnice v zatáčkách plynule zatáčí – kolej se už neláme a nevypadá jako dvě nebo tři koleje (např. Kutná Hora – Zruč nad Sázavou).",
+        "Klepnutí na logo vlevo nahoře obnoví stránku a načte případnou novou verzi; během jízdy se hra nejdřív zeptá."
+      ]
+    },
+    {
       "verze": "1.10",
       "datum": "2026-12-13",
       "zmeny": [

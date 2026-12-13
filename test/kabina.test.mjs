@@ -52,3 +52,17 @@ test('hlášení: jen při změně fáze, rychlý vlak dřív, jednotky slovy', 
   assert.equal(slovne('za 1,5 km'), 'za 1,5 kilometru');
   assert.ok(!/zapni|Otevři|Zavři/.test(JSON.stringify([z({ s: 700 }), z({ s: 1040 })])));
 });
+
+test('vyhlazení trasy: zlom v zatáčce se rozloží do oblouku', async () => {
+  const { vyhladit } = await import('../public/js/kabina.js');
+  const pts = [[0, 0], [100, 0], [100, 100]];             // ostrý zlom 90°
+  const h = vyhladit(pts);
+  let maxUhel = 0;
+  for (let i = 2; i < h.length; i++) {
+    const a = [h[i - 1][0] - h[i - 2][0], h[i - 1][1] - h[i - 2][1]], b = [h[i][0] - h[i - 1][0], h[i][1] - h[i - 1][1]];
+    const c = (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b) || 1);
+    maxUhel = Math.max(maxUhel, Math.acos(Math.max(-1, Math.min(1, c))) * 180 / Math.PI);
+  }
+  assert.ok(maxUhel < 25, 'největší zlom ' + maxUhel.toFixed(1) + '°');
+  assert.deepEqual(h[0], [0, 0]); assert.deepEqual(h[h.length - 1], [100, 100]);
+});
