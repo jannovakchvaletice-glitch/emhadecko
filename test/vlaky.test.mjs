@@ -22,3 +22,13 @@ test('neelektrizovaná trať a PID', () => {
   assert.ok(jePID({ id: '20261213_11:00_cz-PID_405_351_261213' }));
   assert.ok(!jePID({ id: '20261213_10:35_cz-JDF-merged_jdf:trip:169221:' }));
 });
+
+test('počasí a noc', async () => {
+  const { druhPocasi, jeNoc } = await import('../public/js/pocasi.js');
+  assert.equal(druhPocasi(73), 'snih');
+  assert.equal(druhPocasi(61), 'dest');
+  assert.equal(druhPocasi(0), 'jasno');
+  assert.ok(jeNoc(new Date('2026-12-13T22:00:00Z')));
+  assert.ok(!jeNoc(new Date('2026-12-13T11:00:00Z')));
+  assert.ok(jeNoc(new Date('2026-12-13T16:00:00Z')));   // v prosinci po 17. hodině tma
+});

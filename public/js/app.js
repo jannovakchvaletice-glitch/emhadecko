@@ -11,6 +11,7 @@ import { POJMY, pojem } from './pojmy.js';
 import { pruvodceJizdenkou } from './jizdenky.js';
 import { vytvorKabinu, KROKY, slovne } from './kabina.js';
 import { decode } from './geo.js';
+import { P as POCASI, hlidejPocasi } from './pocasi.js';
 import { STYL, kategorie, stylVlaku, zapamatuj, neznamy, nastavNeelektro, dopravceCesky } from './vlaky.js';
 import { esc, jmeno, hhmm } from './cesta.js';
 
@@ -352,7 +353,7 @@ $('cely').onclick = () => {
 };
 // jakmile hráč s mapou pohne, další klepnutí na domeček zase hledá polohu
 $('mapa').addEventListener('pointerdown', () => { uMe = false; });
-setInterval(() => { $('pocet').textContent = mapa.stav || 'načítám…'; }, 1000);
+setInterval(() => { $('pocet').textContent = (mapa.stav || 'načítám…') + (POCASI.nacteno ? ` · ${POCASI.ikona} ${POCASI.teplota} °C` : ''); }, 1000);
 // hlášení o načítání mapy a spojů (zmizí, jakmile je vše načteno)
 {
   const box = $('nacitani'), txt = $('nacitani-text'); let od = 0;
@@ -400,6 +401,7 @@ async function start() {
   mapa.start(); prepni('mapa');
   provoz.start();
   nactiNeelektro();
+  hlidejPocasi();
   setInterval(doplnVlaky, 2500);
   document.fonts?.load('400 20px "Patrick Hand"');
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

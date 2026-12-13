@@ -3,6 +3,8 @@
 // rychlost a kroky v zastávce (otevřít / zavřít dveře) se odvozují z času, ne ze skutečných dveří.
 import { decode } from './geo.js';
 import { jmeno, hhmm, esc } from './cesta.js';
+import { P as POCASI, vytvorSrazky } from './pocasi.js';
+const srazkyKabina = vytvorSrazky();
 
 const KROKY = ['Jízda', 'Zastavení', 'Otevření dveří', 'Zavření dveří', 'Odjezd'];
 export { KROKY };
@@ -170,12 +172,14 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     const proj = (x, z, y = 0) => [W / 2 + x * F / (z + z0), hor + (vyska - y) * F / (z + z0)];
     const meritko = z => F / (z + z0);
     // obloha, kopce, země
-    ctx.fillStyle = '#cfe9fb'; ctx.fillRect(0, 0, W, hor + 2);
-    ctx.fillStyle = '#b9d8a3';
+    const noc = POCASI.noc, snih = POCASI.druh === 'snih';
+    ctx.fillStyle = noc ? '#1d2748' : POCASI.druh === 'jasno' ? '#cfe9fb' : '#dfe6ee'; ctx.fillRect(0, 0, W, hor + 2);
+    if (noc) { ctx.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 40; i++) { const hx = (i * 97.3) % W, hy = (i * 53.7) % (hor - 10); ctx.fillRect(hx, hy, 1.5, 1.5); } }
+    ctx.fillStyle = snih ? '#e8eef2' : '#b9d8a3';
     ctx.beginPath(); ctx.moveTo(0, hor + 1);
     for (let x = 0; x <= W; x += 20) ctx.lineTo(x, hor - 6 - 8 * Math.sin((x + s * 0.02) / 60) - 5 * Math.sin((x - s * 0.01) / 23));
     ctx.lineTo(W, hor + 1); ctx.fill();
-    ctx.fillStyle = vlak ? '#b7d39a' : '#e9dfc0'; ctx.fillRect(0, hor, W, H - hor);
+    ctx.fillStyle = snih ? (vlak ? '#eef3f5' : '#f2f2ee') : vlak ? '#b7d39a' : '#e9dfc0'; ctx.fillRect(0, hor, W, H - hor);
     // body trasy před vozidlem
     const S = [];
     // cesta před vozidlem; když se trasa stáčí zpět (smyčka u nádraží, otočka), dál se nekreslí
@@ -281,6 +285,14 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
         }
       }
     }
+    // noc: ztmavit krajinu, světla vozidla svítí na cestu před ním
+    if (noc) {
+      ctx.fillStyle = 'rgba(10,16,40,.55)'; ctx.fillRect(0, 0, W, py);
+      const g = ctx.createRadialGradient(W / 2, py, 10, W / 2, py - (py - hor) * 0.4, (py - hor) * 0.9);
+      g.addColorStop(0, 'rgba(255,240,180,.55)'); g.addColorStop(1, 'rgba(255,240,180,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(W * 0.08, py); ctx.lineTo(W * 0.42, hor + 4); ctx.lineTo(W * 0.58, hor + 4); ctx.lineTo(W * 0.92, py); ctx.fill();
+    }
+    srazkyKabina(ctx, W, py, performance.now(), POCASI.vitr);
     // palubní deska: volant, blinkry, dveře, tachometr, displej s linkou
     palubniDeska(py, palubka);
   }

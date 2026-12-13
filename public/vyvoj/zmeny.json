@@ -4,6 +4,8 @@
       "verze": "1.7",
       "datum": "2026-12-13",
       "zmeny": [
+        "Počasí podle skutečnosti v Kutné Hoře: když sněží nebo prší, sněží a prší i na mapě a v kabině. U názvu hry je ikona počasí a teplota.",
+        "Den a noc podle skutečného času: v noci je mapa tmavší a vlaky a autobusy svítí.",
         "Vlaky na mapě podle druhu: osobní, spěšný, rychlík, expres, RegioJet, Leo Express a Arriva mají vlastní délku soupravy a barvy.",
         "Motorák (žlutý se zeleným pruhem) – odhad podle toho, že osobní vlak jede po trati bez elektrického vedení.",
         "Autobusy PID jsou červené s černým pruhem.",

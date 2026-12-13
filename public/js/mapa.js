@@ -1,6 +1,8 @@
 // Mapa: kamera, vykreslení (podklad, obce, zastávky, místa, vozidla, trasy hry) a ovládání dotykem.
 import { C, patterns, POI, POI_PORADI, iconPath } from './styl.js';
 import { stylVlaku, jePID, PID_BUS } from './vlaky.js';
+import { P as POCASI, vytvorSrazky } from './pocasi.js';
+const srazkyMapa = vytvorSrazky();
 
 const S_MIN = 0.008, S_MAX = 3;
 
@@ -142,7 +144,11 @@ export function vytvorMapu(cv, svet, provoz) {
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       hitList.length = 0;
+      // počasí a noc podle skutečnosti: zasněžená krajina, v noci tmavší mapa (popisky a vozidla zůstávají čitelné)
+      if (POCASI.druh === 'snih') { ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(0, 0, W, H); }
+      if (POCASI.noc) { ctx.fillStyle = 'rgba(16,24,64,.36)'; ctx.fillRect(0, 0, W, H); }
       drawTrasy(); drawObce(); drawZastavky(); if (filtr.mista) drawPoi(); drawMoje(); drawVozidla(now); drawBody();
+      srazkyMapa(ctx, W, H, t || performance.now(), POCASI.vitr);
       if (M.onFrame) M.onFrame(now);
     } else { ctx.fillStyle = C.papir; ctx.fillRect(0, 0, cv.width, cv.height); }
   }
@@ -274,8 +280,18 @@ export function vytvorMapu(cv, svet, provoz) {
       if (b.text) label(b.text, sx, sy - 46, { size: 13, bg: '#fffbf0' });
     }
   }
+  function svetla(predek) {
+    // kužel světel před čelem vozidla (v noci)
+    const g = ctx.createRadialGradient(predek, 0, 1, predek + 4, 0, 30);
+    g.addColorStop(0, 'rgba(255,236,150,.85)'); g.addColorStop(1, 'rgba(255,236,150,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(predek, -4); ctx.lineTo(predek + 32, -13); ctx.lineTo(predek + 32, 13); ctx.lineTo(predek, 4); ctx.fill();
+  }
   function vozidloTvar(k, x, y, a, sel, st) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    if (POCASI.noc) {
+      const L = k === 'vlak' && st ? (st.celo === 'lok' ? 14 : 0) + st.vozu * (st.delka + 2) - 2 : k === 'vlak' ? 52 : 24;
+      svetla(L / 2);
+    }
     ctx.strokeStyle = sel ? '#ffe14d' : C.hneda; ctx.lineWidth = sel ? 3.5 : 2;
     if (k === 'vlak' && st) {
       // souprava podle druhu vlaku: počet vozů, barva dopravce, pruh, tvar čela (čelo míří ve směru jízdy)
@@ -295,7 +311,7 @@ export function vytvorMapu(cv, svet, provoz) {
     } else {
       ctx.fillStyle = st ? st.barva : k === 'mhd' ? C.mhd : C.bus; ctx.beginPath(); ctx.roundRect(-12, -6.5, 24, 13, [3, 6, 6, 3]); ctx.fill(); ctx.stroke();
       if (st && st.pruh) { ctx.fillStyle = st.pruh; ctx.fillRect(-10, 1.5, 14, 2.5); }
-      ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(5, -4, 4, 8);
+      ctx.fillStyle = POCASI.noc ? '#ffe98a' : 'rgba(255,255,255,.75)'; ctx.fillRect(5, -4, 4, 8);
     }
     ctx.restore();
   }
