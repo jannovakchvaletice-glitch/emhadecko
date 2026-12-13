@@ -5,7 +5,7 @@
 import { mkdir, writeFile, rm, readFile } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { classify, poiType, UNNAMED_OK, DEFAULT_NAME, AREAS, buildTiles, mergeStops, bboxOf, TILE } from './lib/mapdata.mjs';
+import { classify, poiType, UNNAMED_OK, DEFAULT_NAME, AREAS, buildTiles, mergeStops, bboxOf, TILE, encode, simplify } from './lib/mapdata.mjs';
 
 const [hraniceSoubor, dataSoubor] = process.argv.slice(2);
 if (!hraniceSoubor || !dataSoubor) { console.error('Použití: node scripts/okres.mjs <hranice.geojson> <okres.geojsonseq>'); process.exit(1); }
@@ -33,7 +33,7 @@ async function main() {
   console.log('bbox', bbox);
 
   const feats = border.map(pts => ({ c: 'H', pts, tags: {} }));
-  const poi = [], obce = [], stopsRaw = [], seen = new Set();
+  const poi = [], obce = [], stopsRaw = [], seen = new Set(), neel = [];
   let n = 0;
   const rl = createInterface({ input: createReadStream(dataSoubor, 'utf8'), crlfDelay: Infinity });
   for await (let line of rl) {
@@ -57,6 +57,8 @@ async function main() {
     const c = classify(t); if (!c) continue;
     if (AREAS.has(c)) for (const r of outerRings(g)) feats.push({ c, pts: ll(r), tags: t });
     else for (const l of lines(g)) feats.push({ c, pts: ll(l), tags: t });
+    // neelektrizované tratě (pro odhad motoráku na mapě)
+    if (c === 'r' && t.electrified === 'no') for (const l of lines(g)) neel.push(ll(l));
   }
   console.log(`načteno ${n} prvků OSM, ${feats.length} mapových prvků`);
   const stops = mergeStops(stopsRaw);
@@ -70,6 +72,7 @@ async function main() {
   const ovB = await put('prehled.json', { v: 1, bbox, ...overview });
   await put('poi.json', { v: 1, poi, obce });
   await put('zastavky.json', { v: 1, st: stops });
+  await put('neelektro.json', { v: 1, l: neel.map(p => encode(simplify(p, 15))) });
   await put('meta.json', { v: 1, nazev: OKRES, bbox, tile: TILE, tiles: [...tiles.keys()].sort(), poi: poi.length, zastavky: stops.length, vytvoreno: new Date().toISOString(), zdroj: '© přispěvatelé OpenStreetMap (ODbL), balík Geofabrik' });
   console.log(`hotovo: ${tiles.size} dlaždic (největší ${(maxTile / 1024).toFixed(0)} kB), přehled ${(ovB / 1024).toFixed(0)} kB, celkem ${(bytes / 1048576).toFixed(1)} MB, ${poi.length} míst, ${obce.length} obcí, ${stops.length} zastávek`);
 }

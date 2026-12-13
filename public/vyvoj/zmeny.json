@@ -1,6 +1,17 @@
 {
   "verze": [
     {
+      "verze": "1.7",
+      "datum": "2026-12-13",
+      "zmeny": [
+        "Vlaky na mapě podle druhu: osobní, spěšný, rychlík, expres, RegioJet, Leo Express a Arriva mají vlastní délku soupravy a barvy.",
+        "Motorák (žlutý se zeleným pruhem) – odhad podle toho, že osobní vlak jede po trati bez elektrického vedení.",
+        "Autobusy PID jsou červené s černým pruhem.",
+        "V panelu vlaku je druh vlaku, dopravce a číslo vlaku.",
+        "Odkaz na Instagram na úvodní stránce a v kartě Já."
+      ]
+    },
+    {
       "verze": "1.6",
       "datum": "2026-12-13",
       "zmeny": [

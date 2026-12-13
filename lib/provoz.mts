@@ -202,7 +202,7 @@ export async function fetchJson(url: string, fetcher: typeof fetch = fetch) {
 
 /* ---------- celá trasa spoje (v5/trip) ---------- */
 export interface Zastavka { n: string; lat: number; lon: number; prij: number | null; odj: number | null; zp: number | null; nast: string }
-export interface Trasa { linka: string; nazev: string; druh: Druh; smer: string; rt: boolean; zastavky: Zastavka[]; g: string; pr: number }
+export interface Trasa { linka: string; nazev: string; druh: Druh; smer: string; rt: boolean; zastavky: Zastavka[]; g: string; pr: number; cislo?: string; dopravce?: string }
 
 export const tripUrl = (tripId: string) => `${TRANSITOUS}v5/trip?tripId=${encodeURIComponent(tripId)}&language=cs`;
 const ms = (s?: string) => (s ? Date.parse(s) : null);
@@ -218,6 +218,7 @@ export function normalizeTrip(raw: any): Trasa | null {
     linka: linkaOf(nazev), nazev, druh: druhOf(String(l.mode || ''), nazev), smer: String(l.headsign || l.tripTo?.name || ''), rt: !!l.realTime,
     zastavky: [l.from, ...(l.intermediateStops || []), l.to].filter(Boolean).map(zast),
     g: String(l.legGeometry?.points || ''), pr: Number(l.legGeometry?.precision || 6),
+    cislo: String(l.tripShortName || ''), dopravce: String(l.agencyName || ''),
   };
 }
 

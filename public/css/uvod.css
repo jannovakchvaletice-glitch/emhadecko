@@ -87,3 +87,4 @@ footer p{margin:0 0 var(--m2)}
   .bezpeci dd{font-size:15px}
   #sdileni .obr,#ridit .obr{max-width:420px;margin:0 auto}
 }
+.tlacitka-radek{display:flex;flex-wrap:wrap;gap:var(--m3);margin:var(--m4) 0 0}

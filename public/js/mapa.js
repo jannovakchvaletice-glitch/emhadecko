@@ -1,5 +1,6 @@
 // Mapa: kamera, vykreslení (podklad, obce, zastávky, místa, vozidla, trasy hry) a ovládání dotykem.
 import { C, patterns, POI, POI_PORADI, iconPath } from './styl.js';
+import { stylVlaku, jePID, PID_BUS } from './vlaky.js';
 
 const S_MIN = 0.008, S_MAX = 3;
 
@@ -273,13 +274,27 @@ export function vytvorMapu(cv, svet, provoz) {
       if (b.text) label(b.text, sx, sy - 46, { size: 13, bg: '#fffbf0' });
     }
   }
-  function vozidloTvar(k, x, y, a, sel) {
+  function vozidloTvar(k, x, y, a, sel, st) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
     ctx.strokeStyle = sel ? '#ffe14d' : C.hneda; ctx.lineWidth = sel ? 3.5 : 2;
-    if (k === 'vlak') {
+    if (k === 'vlak' && st) {
+      // souprava podle druhu vlaku: počet vozů, barva dopravce, pruh, tvar čela (čelo míří ve směru jízdy)
+      const lokW = st.celo === 'lok' ? 14 : 0, gap = 2, L = lokW + st.vozu * (st.delka + gap) - gap;
+      let x0 = -L / 2;
+      for (let i = 0; i < st.vozu; i++) {
+        const prvni = i === 0, posl = i === st.vozu - 1 && !lokW, r = st.celo === 'spic' ? 8 : 6;
+        const rad = st.vozu === 1 ? [r, r, r, r] : posl ? [3, r, r, 3] : prvni && st.celo !== 'lok' ? [r, 3, 3, r] : 3;
+        ctx.fillStyle = st.barva; ctx.beginPath(); ctx.roundRect(x0, -6, st.delka, 12, rad); ctx.fill(); ctx.stroke();
+        if (st.pruh) { ctx.fillStyle = st.pruh; ctx.fillRect(x0 + 2, 1.5, st.delka - 4, 2.5); }
+        x0 += st.delka + gap;
+      }
+      if (lokW) { ctx.fillStyle = st.lok; ctx.beginPath(); ctx.roundRect(x0, -6, lokW, 12, [3, 6, 6, 3]); ctx.fill(); ctx.stroke(); }
+      if (st.k === 'motorak') { ctx.fillStyle = 'rgba(160,160,160,.55)'; ctx.beginPath(); ctx.arc(-L / 2 - 5, -5, 3.5, 0, 7); ctx.arc(-L / 2 - 10, -8, 2.5, 0, 7); ctx.fill(); }
+    } else if (k === 'vlak') {
       for (let i = 0; i < 3; i++) { ctx.fillStyle = i === 2 ? C.acc : C.vlak; ctx.beginPath(); ctx.roundRect(-27 + i * 18, -6, 16, 12, i === 2 ? [3, 6, 6, 3] : 3); ctx.fill(); ctx.stroke(); }
     } else {
-      ctx.fillStyle = k === 'mhd' ? C.mhd : C.bus; ctx.beginPath(); ctx.roundRect(-12, -6.5, 24, 13, [3, 6, 6, 3]); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = st ? st.barva : k === 'mhd' ? C.mhd : C.bus; ctx.beginPath(); ctx.roundRect(-12, -6.5, 24, 13, [3, 6, 6, 3]); ctx.fill(); ctx.stroke();
+      if (st && st.pruh) { ctx.fillStyle = st.pruh; ctx.fillRect(-10, 1.5, 14, 2.5); }
       ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(5, -4, 4, 8);
     }
     ctx.restore();
@@ -294,10 +309,11 @@ export function vytvorMapu(cv, svet, provoz) {
       // vozidlo mimo území s mapovým podkladem se ukáže, až na mapu vjede (sledovaný spoj hry venku vždy)
       if (!sel && !svet.naMape(q.x, q.y)) continue;
       const [sx, sy] = toScreen(q.x, q.y); if (!inView(sx, sy)) continue; n++;
-      vozidloTvar(q.v.druh, sx, sy, q.a, sel);
+      const st = provoz.ukazka ? null : q.v.druh === 'vlak' ? stylVlaku(q.v, q.x, q.y) : q.v.druh === 'bus' && jePID(q.v) ? PID_BUS : null;
+      vozidloTvar(q.v.druh, sx, sy, q.a, sel, st);
       if (cam.s > 0.025 || sel) {
         const zp = q.usek ? q.usek.zp : 0;
-        label(q.v.linka, sx, sy - 18, { size: 11, pad: 4, bg: q.v.druh === 'vlak' ? C.vlak : q.v.druh === 'mhd' ? C.mhd : C.bus, fg: q.v.druh === 'bus' ? C.ink : '#fff', border: zp >= 3 ? '#c0392b' : C.hneda });
+        label(q.v.linka, sx, sy - 18, { size: 11, pad: 4, bg: st ? st.barva : q.v.druh === 'vlak' ? C.vlak : q.v.druh === 'mhd' ? C.mhd : C.bus, fg: st ? st.text : q.v.druh === 'bus' ? C.ink : '#fff', border: zp >= 3 ? '#c0392b' : C.hneda });
       }
       hitList.push({ typ: 'v', v: q.v, q, sx, sy, r: 22 });
     }

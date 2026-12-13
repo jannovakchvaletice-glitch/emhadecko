@@ -11,6 +11,7 @@ import { POJMY, pojem } from './pojmy.js';
 import { pruvodceJizdenkou } from './jizdenky.js';
 import { vytvorKabinu, KROKY, slovne } from './kabina.js';
 import { decode } from './geo.js';
+import { STYL, kategorie, stylVlaku, zapamatuj, neznamy, nastavNeelektro, dopravceCesky } from './vlaky.js';
 import { esc, jmeno, hhmm } from './cesta.js';
 
 const $ = id => document.getElementById(id);
@@ -72,7 +73,7 @@ function stavVozidla(q) {
 function infoVozidlo(v, q) {
   if (provoz.ukazka) { ui.otevri(`<h2>${odznak(v.linka, v.druh)} ${DRUH[v.druh]}</h2><p class="pozn">Ukázkové vozidlo – živá data se nenačetla.</p>`); return; }
   const nazev = v.nazev && v.nazev !== v.linka && !/^MHD/i.test(v.nazev) ? v.nazev : '';
-  ui.otevri(`<h2>${odznak(v.linka, v.druh)} ${DRUH[v.druh]} ${esc(nazev)}</h2><div id="voz-stav">${stavVozidla(q)}</div>
+  ui.otevri(`<h2>${odznak(v.linka, v.druh)} ${DRUH[v.druh]} ${esc(nazev)}</h2>${v.druh === 'vlak' ? `<p class="pozn" id="voz-druh">${esc(popisVlaku(v, q ? q.x : 0, q ? q.y : 0))}</p>` : ''}<div id="voz-stav">${stavVozidla(q)}</div>
     <div class="tlacitka"><button class="hlavni" data-a="svezt">🎟️ Svézt se</button><button class="druhe" data-a="ridit">🧑‍✈️ Řídit</button></div>
     <div id="trasa-spoje"><p class="pozn">Načítám celou trasu…</p></div>${pojem('zpozdeni')}`, el => { el.querySelector('[data-a=svezt]').onclick = () => svezt(v, 'svezt'); el.querySelector('[data-a=ridit]').onclick = () => svezt(v, 'ridit'); });
   ui.oznac('vozidlo-' + v.id);
@@ -181,6 +182,11 @@ function rozdelTrasu(odBodu) {
 async function trasaSpoje(trip, el, odZastavky, vozidloId) {
   try {
     const t = await api.spoj(trip);
+    if (vozidloId && t.druh === 'vlak') {
+      zapamatuj(vozidloId, { cislo: t.cislo || '', dopravce: t.dopravce || '' });
+      const d = $('voz-druh'), q = mapa.polohy.find(x => x.v.id === vozidloId);
+      if (d && q) d.textContent = [popisVlaku(q.v, q.x, q.y), t.cislo].filter(Boolean).join(' · ');
+    }
     if (!el.isConnected) return;
     const P = svet.proj; let pts = [];
     try { pts = decode(t.g, t.pr).map(q => [P.x(q[1]), P.y(q[0])]); } catch { /* bez tvaru */ }
@@ -307,7 +313,7 @@ function ja() {
     <h3>Přenos do jiného zařízení</h3><p class="pozn">Postup je uložený jen tady. Kód si zkopíruj a vlož v jiném zařízení.</p>
     <button class="druhe" data-a="export">Zobrazit kód</button><button class="druhe" data-a="import">Vložit kód</button>
     <h3>O hře</h3><p class="pozn"><a href="/">Úvodní stránka – informace pro rodiče a bezpečnost dat</a>. emhadecko je otevřený projekt bez reklam a nákupů. Jízdní řády a polohy vozidel: <a href="https://transitous.org/" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">zdroje dat</a>). Mapa © přispěvatelé <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Kontakt: <a href="mailto:emhadecko@gmail.com">emhadecko@gmail.com</a>. <a href="https://github.com/jannovakchvaletice-glitch/emhadecko" target="_blank" rel="noopener">Zdrojový kód</a>.</p>
-    <button class="druhe nebezpecne" data-a="smazat">Smazat všechen postup</button><p class="pozn"><a href="/vyvoj/">Vývoj a novinky</a></p>`, el => {
+    <button class="druhe nebezpecne" data-a="smazat">Smazat všechen postup</button><p class="pozn"><a href="/vyvoj/">Vývoj a novinky</a> · <a href="https://www.instagram.com/emhadecko_/" target="_blank" rel="noopener">Instagram</a></p>`, el => {
     el.querySelector('[data-a=pridat]').onclick = () => { pridavam = {}; formularMista(); };
     el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { U.smazMisto(b.dataset.del); obnovMista(); ja(); });
     el.querySelector('#n-hlas').onchange = e => U.nastav('hlas', e.target.checked);
@@ -364,12 +370,37 @@ setInterval(() => { $('pocet').textContent = mapa.stav || 'načítám…'; }, 10
   }, 200);
 }
 
+// neelektrizované tratě z mapových dat → odhad motoráku na mapě
+async function nactiNeelektro() {
+  try {
+    const r = await fetch(svet.base + 'neelektro.json?v=' + encodeURIComponent(svet.meta.vytvoreno || ''));
+    if (!r.ok) return;
+    const j = await r.json(), P = svet.proj;
+    nastavNeelektro(j.l.map(e => decode(e).map(([la, lo]) => [P.x(lo), P.y(la)])));
+  } catch { /* bez odhadu motoráků */ }
+}
+// číslo vlaku a dopravce (barva soupravy) se dozví z detailu spoje – postupně pro vlaky v záběru, šetrně
+let doplneno = 0;
+async function doplnVlaky() {
+  if (document.hidden || doplneno >= 60 || provoz.ukazka) return;
+  const q = (mapa.polohy || []).find(q => q.v.druh === 'vlak' && neznamy(q.v.id) && (() => { const [x, y] = mapa.toScreen(q.x, q.y); return x > -50 && y > -50 && x < innerWidth + 50 && y < innerHeight + 50; })());
+  if (!q) return;
+  doplneno++; zapamatuj(q.v.id, { cislo: '', dopravce: '' });
+  try { const t = await api.spoj(q.v.id); zapamatuj(q.v.id, { cislo: t.cislo || '', dopravce: t.dopravce || '' }); } catch { /* zkusí se příště při ťuknutí */ }
+}
+function popisVlaku(v, x, y) {
+  const st = stylVlaku(v, x, y);
+  return [st.nazev, st.dopravce].filter(Boolean).join(' · ');
+}
+
 async function start() {
   try { await svet.init(); } catch { $('pocet').textContent = 'Mapová data se nenačetla.'; return; }
   if (svet.meta.ukazka) $('data').hidden = false;
   obnovMista();
   mapa.start(); prepni('mapa');
   provoz.start();
+  nactiNeelektro();
+  setInterval(doplnVlaky, 2500);
   document.fonts?.load('400 20px "Patrick Hand"');
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
