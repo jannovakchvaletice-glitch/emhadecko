@@ -328,8 +328,8 @@ export function vytvorMapu(cv, svet, provoz) {
       const st = provoz.ukazka ? null : q.v.druh === 'vlak' ? stylVlaku(q.v, q.x, q.y) : q.v.druh === 'bus' && jePID(q.v) ? PID_BUS : null;
       vozidloTvar(q.v.druh, sx, sy, q.a, sel, st);
       if (cam.s > 0.025 || sel) {
-        const zp = q.usek ? q.usek.zp : 0;
-        label(q.v.linka, sx, sy - 18, { size: 11, pad: 4, bg: st ? st.barva : q.v.druh === 'vlak' ? C.vlak : q.v.druh === 'mhd' ? C.mhd : C.bus, fg: st ? st.text : q.v.druh === 'bus' ? C.ink : '#fff', border: zp >= 3 ? '#c0392b' : C.hneda });
+        const zp = q.gps && q.gpsZp != null ? q.gpsZp : q.usek ? q.usek.zp : 0;
+        label(q.gps ? q.v.linka + ' · GPS' : q.v.linka, sx, sy - 18, { size: 11, pad: 4, bg: st ? st.barva : q.v.druh === 'vlak' ? C.vlak : q.v.druh === 'mhd' ? C.mhd : C.bus, fg: st ? st.text : q.v.druh === 'bus' ? C.ink : '#fff', border: zp >= 3 ? '#c0392b' : C.hneda });
       }
       hitList.push({ typ: 'v', v: q.v, q, sx, sy, r: 22 });
     }

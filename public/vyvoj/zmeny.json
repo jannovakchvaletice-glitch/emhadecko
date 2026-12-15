@@ -1,6 +1,14 @@
 {
   "verze": [
     {
+      "verze": "1.12",
+      "datum": "2026-12-15",
+      "zmeny": [
+        "Skutečné GPS polohy vozidel PID (vlaky S a R, regionální autobusy, MHD Kolín) z Golemio API Operátora ICT. Vozidla s GPS mají u linky štítek „GPS“, v detailu je uvedeno, odkud poloha pochází.",
+        "Když GPS není k dispozici nebo je starší než 90 s, hra plynule použije odhad podle jízdního řádu."
+      ]
+    },
+    {
       "verze": "1.11",
       "datum": "2026-12-13",
       "zmeny": [

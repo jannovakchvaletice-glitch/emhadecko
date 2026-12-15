@@ -20,6 +20,12 @@ routes = [
   { pattern = "www.emhadecko.online", custom_domain = true },
 ]
 
+# omezení počtu dotazů na GPS polohy (60 za minutu na IP); klíč Golemio je tajná proměnná GOLEMIO_TOKEN (Secret)
+[[ratelimits]]
+name = "GPS_LIMIT"
+namespace_id = "4101"
+simple = { limit = 60, period = 60 }
+
 [observability]
 enabled = true
 

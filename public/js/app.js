@@ -67,10 +67,11 @@ function tapMapa(hit) {
 }
 
 function stavVozidla(q) {
-  if (!q || !q.usek) return '<p class="pozn">Spoj teď nejede – dojel, nebo ještě nevyjel.</p>';
-  const u = q.usek, d = q.dalsi;
+  const zdroj = q && q.gps ? '<dt>Poloha</dt><dd>GPS (PID / Golemio)</dd>' : '<dt>Poloha</dt><dd>odhad podle jízdního řádu</dd>';
+  if (!q || !q.usek) return q && q.gps ? `<dl>${zdroj}${q.gpsZp != null ? `<dt>Zpoždění</dt><dd>${zpTxt(q.gpsZp)}</dd>` : ''}</dl>` : '<p class="pozn">Spoj teď nejede – dojel, nebo ještě nevyjel.</p>';
+  const u = q.usek, d = q.dalsi, zp = q.gps && q.gpsZp != null ? q.gpsZp : u.zp;
   return `<dl>${q.stoji ? `<dt>Stojí v zastávce</dt><dd>${esc(jmeno(u.do))}</dd>${d ? `<dt>Odjíždí</dt><dd>${hhmm(d.odj)} do zastávky ${esc(jmeno(d.do))}</dd>` : ''}`
-    : `<dt>Další zastávka</dt><dd>${esc(jmeno(u.do))} v ${hhmm(u.prij)}</dd><dt>Poslední zastávka</dt><dd>${esc(jmeno(u.z))}</dd>`}<dt>Zpoždění</dt><dd>${zpTxt(u.zp)}</dd></dl>`;
+    : `<dt>Další zastávka</dt><dd>${esc(jmeno(u.do))} v ${hhmm(u.prij)}</dd><dt>Poslední zastávka</dt><dd>${esc(jmeno(u.z))}</dd>`}<dt>Zpoždění</dt><dd>${zpTxt(zp)}</dd>${zdroj}</dl>`;
 }
 function infoVozidlo(v, q) {
   if (provoz.ukazka) { ui.otevri(`<h2>${odznak(v.linka, v.druh)} ${DRUH[v.druh]}</h2><p class="pozn">Ukázkové vozidlo – živá data se nenačetla.</p>`); return; }

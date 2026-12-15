@@ -4,15 +4,16 @@ import { onRequestGet as odjezdy } from '../functions/api/odjezdy.ts';
 import { onRequestGet as spoj } from '../functions/api/spoj.ts';
 import { onRequestGet as plan } from '../functions/api/plan.ts';
 import { onRequestGet as pesky } from '../functions/api/pesky.ts';
+import { onRequestGet as gps } from '../functions/api/gps.ts';
 import { json, prilisCasto, moc } from '../functions/_lib/sdilene.ts';
 export { Sdileni } from './sdileni.ts';
 
-interface Env { ASSETS: { fetch(req: Request): Promise<Response> }; KV?: KVNamespace; SDILENI?: DurableObjectNamespace }
+interface Env { ASSETS: { fetch(req: Request): Promise<Response> }; KV?: KVNamespace; SDILENI?: DurableObjectNamespace; GOLEMIO_TOKEN?: string; GPS_LIMIT?: unknown }
 // /api/sdileni/<32 hex znaků> – šifrovaná poloha dítěte pro rodiče (viz src/sdileni.ts)
 const SDILENI = /^\/api\/sdileni\/([0-9a-f]{32})$/;
 
 const API: Record<string, (ctx: { request: Request; env: Env }) => Promise<Response>> = {
-  '/api/vozidla': vozidla as any, '/api/odjezdy': odjezdy as any, '/api/spoj': spoj as any, '/api/plan': plan as any, '/api/pesky': pesky as any,
+  '/api/vozidla': vozidla as any, '/api/odjezdy': odjezdy as any, '/api/spoj': spoj as any, '/api/plan': plan as any, '/api/pesky': pesky as any, '/api/gps': gps as any,
 };
 
 export default {
