@@ -194,6 +194,9 @@ export function vytvorKrajinu(svet, nacti = url => fetch(url).then(r => { if (!r
       }
       U.krizeni.sort((a, b) => a.w - b.w);
       U.krizeni = U.krizeni.filter((k, j, a) => !a.slice(0, j).some(q => q.c === k.c && Math.abs(q.w - k.w) < 15));
+      // jeden přejezd = jedny značky: k témuž přejezdu se přiřadí jen hlavní z blízkých cest (silnice před polní cestou)
+      const PORADI = 'MTRsfr';
+      U.krizeni = U.krizeni.filter(k => !(k.typ && k.typ.startsWith('prejezd') && U.krizeni.some(q => q !== k && q.typ && q.typ.startsWith('prejezd') && Math.abs(q.w - k.w) < 25 && PORADI.indexOf(q.c) < PORADI.indexOf(k.c))));
       // trasa na mostě / v tunelu (souvislé úseky)
       for (const druh of ['most', 'tunel']) {
         const k = (druh === 'most' ? 'm' : 't') + (vlak ? 'z' : 's'); let beh = null;

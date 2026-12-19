@@ -468,7 +468,7 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
       for (const k of u.krizeni) {
         if (!k.typ || k.w < s - 10 || k.w > s + 1000) continue;
         if (k.typ.startsWith('prejezd')) {
-          const t = k.typ.slice(7), sv = t !== 'K', zav = t === 'Z';
+          const t = k.typ.slice(7), sv = t === 'Z' || t === 'S', zav = t === 'Z';   // neznámé zabezpečení: jen výstražný kříž (ten má každý přejezd)
           if (vlak) {
             // výstražníky vpravo před přejezdem a vlevo za ním; závory přes silnici po obou stranách trati
             for (const [dw, o] of [[-5, 3.6], [5, -3.6]]) { const [x, z] = lok(J.K.vedle(k.w + dw, o)); if (z > 0.8) obj.push({ typ: 'vystraznik', x, z, sv, blik: true }); }
