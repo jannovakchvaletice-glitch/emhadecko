@@ -101,13 +101,16 @@ export class Provoz {
     if (!c) { this.hladke.delete(s.id); return null; }
     if (c.mimo) { this.hladke.delete(s.id); return c.mimo; }
     let st = this.hladke.get(s.id);
-    if (!st || t - st.t > 10_000 || c.D - st.D > 2000 || c.D - st.D < -800) st = { D: c.D, t };
+    const e0 = st ? c.D - st.D : 0;
+    // srovnat skokem jen výjimečně: dlouho nepočítáno, cíl o víc než 1,5 km vpředu, nebo vozidlo stojí napřed déle než minutu
+    if (!st || t - st.t > 10_000 || e0 > 1500 || (e0 < -150 && t - (st.ceka || t) > 60_000)) st = { D: c.D, t };
     else if (t > st.t) {
-      const dt = t - st.t, e = c.D - st.D, zakl = c.rych;           // m/ms
+      const dt = t - st.t, e = e0, zakl = c.rych;                  // m/ms
       let D;
-      if (e >= 0) D = Math.min(c.D, st.D + (zakl + e / 6000 + 0.002) * dt);  // dohnat zhruba za 6 s
-      else D = st.D + Math.max(0, zakl * (1 + e / 150)) * dt;      // napřed: zpomalit, od 150 m stát
-      st = { D, t };
+      // pozadu: dohánět jen mírně rychleji než podle jízdního řádu (žádné prudké zrychlení v kabině)
+      if (e >= 0) D = Math.min(c.D, st.D + Math.min(zakl + e / 8000 + 0.002, zakl * 1.6 + 0.004) * dt);
+      else D = st.D + Math.max(0, zakl * (1 + e / 150)) * dt;      // napřed: zpomalit, od 150 m stát a počkat
+      st = { D, t, ceka: e < -150 ? (st.ceka || t) : 0 };
     }
     this.hladke.set(s.id, st);
     const U = s.useky, cum = c.cum;

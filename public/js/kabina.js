@@ -152,7 +152,8 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     const now = Date.now(), q = provoz.polohaSpoje ? provoz.polohaSpoje(J.v.id, now) : provoz.polohy(now).find(x => x.v.id === J.v.id);
     if (q && J.T.pts.length > 1) {
       const r = polohaNaTrase(J.T, q.x, q.y, J.i); J.i = r.i;
-      if (J.s == null || Math.abs(r.s - J.s) > 400) J.s = r.s; else J.s += (r.s - J.s) * 0.2;
+      // kabina jede jen dopředu: malý návrat polohy (nepřesnost promítnutí) se nepřenese, velký rozdíl se srovná
+      if (J.s == null || r.s - J.s > 1500 || J.s - r.s > 1500) J.s = r.s; else if (r.s > J.s) J.s += (r.s - J.s) * 0.2;
       if (J.sPosl == null) { J.sPosl = r.s; J.tPosl = now; }
       else if (now - J.tPosl > 500) { const v = (r.s - J.sPosl) / ((now - J.tPosl) / 1000); J.rychl = J.rychl * 0.7 + Math.max(0, Math.min(45, v)) * 0.3; J.sPosl = r.s; J.tPosl = now; }
       if (q.stoji) J.rychl *= 0.9;
