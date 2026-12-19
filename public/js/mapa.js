@@ -318,7 +318,7 @@ export function vytvorMapu(cv, svet, provoz) {
   M.polohy = [];
   function drawVozidla(now) {
     const list = provoz.polohy(now); M.polohy = list;
-    let n = 0;
+    let n = 0, nGps = 0;
     for (const q of list) {
       const sel = (M.vybrano && M.vybrano.v && M.vybrano.v.id === q.v.id) || (M.sledovany && M.sledovany(q.v));
       if (!filtr[q.v.druh] && !sel) continue;
@@ -327,13 +327,15 @@ export function vytvorMapu(cv, svet, provoz) {
       const [sx, sy] = toScreen(q.x, q.y); if (!inView(sx, sy)) continue; n++;
       const st = provoz.ukazka ? null : q.v.druh === 'vlak' ? stylVlaku(q.v, q.x, q.y) : q.v.druh === 'bus' && jePID(q.v) ? PID_BUS : null;
       vozidloTvar(q.v.druh, sx, sy, q.a, sel, st);
+      if (q.gps) { nGps++; ctx.save(); ctx.strokeStyle = '#1f9d55'; ctx.lineWidth = 2.5; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.arc(sx, sy, 17 + 2 * Math.sin(now / 300), 0, 7); ctx.stroke(); ctx.restore(); }
       if (cam.s > 0.025 || sel) {
         const zp = q.gps && q.gpsZp != null ? q.gpsZp : q.usek ? q.usek.zp : 0;
         label(q.gps ? q.v.linka + ' · GPS' : q.v.linka, sx, sy - 18, { size: 11, pad: 4, bg: st ? st.barva : q.v.druh === 'vlak' ? C.vlak : q.v.druh === 'mhd' ? C.mhd : C.bus, fg: st ? st.text : q.v.druh === 'bus' ? C.ink : '#fff', border: zp >= 3 ? '#c0392b' : C.hneda });
       }
       hitList.push({ typ: 'v', v: q.v, q, sx, sy, r: 22 });
     }
-    M.stav = provoz.ukazka ? 'UKÁZKA – živá data se nenačetla' : `${provoz.stav} · ${n} vozidel v záběru`;
+    M.gpsVZaberu = nGps;
+    M.stav = provoz.ukazka ? 'UKÁZKA – živá data se nenačetla' : `${provoz.stav} · ${n} vozidel v záběru` + (nGps ? ` · 📡 ${nGps} podle GPS` : '');
   }
 
   /* ---------- ovládání ---------- */

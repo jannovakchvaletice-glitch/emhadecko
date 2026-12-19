@@ -12,7 +12,7 @@ export const tripPID = id => { const m = /PID_(\d+_\d+_\d+)/.exec(String(id || '
 export const linkaPID = l => String(l || '').replace(/^MHD\s*/i, '').trim();
 
 export class Provoz {
-  constructor(svet) { this.svet = svet; this.list = []; this.stav = 'načítám'; this.cas = 0; this.onChange = () => {}; this.cache = new Map(); this.gps = new Map(); this.gpsPar = new Map(); this.gpsVypnuto = 0; }
+  constructor(svet) { this.svet = svet; this.list = []; this.stav = 'načítám'; this.cas = 0; this.onChange = () => {}; this.cache = new Map(); this.gps = new Map(); this.gpsPar = new Map(); this.gpsVypnuto = 0; this.gpsOznameno = false; this.onGps = () => {}; }
 
   start() {
     const go = () => { if (document.visibilityState === 'visible') this.nacti(); };
@@ -54,6 +54,7 @@ export class Provoz {
       if (nej) { par.set(s.id, nej.t); obsazeno.add(nej.t); }
     }
     this.gpsPar = par;
+    if (par.size && !this.gpsOznameno) { this.gpsOznameno = true; try { this.onGps(par.size); } catch { /* */ } }
   }
   // poloha podle GPS: promítnout na trasu spoje a mezi aktualizacemi posouvat rychlostí úseku; jinak null (odhad)
   gpsPoloha(s, t) {

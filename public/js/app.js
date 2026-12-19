@@ -19,6 +19,13 @@ import { esc, jmeno, hhmm } from './cesta.js';
 const $ = id => document.getElementById(id);
 const svet = new Svet(), provoz = new Provoz(svet);
 const mapa = vytvorMapu($('mapa'), svet, provoz);
+provoz.onGps = n => {
+  const el = $('gps-zprava'); if (!el) return;
+  $('gps-zprava-text').textContent = `${n === 1 ? '1 vozidlo PID teď ukazuje' : n < 5 ? n + ' vozidla PID teď ukazují' : n + ' vozidel PID teď ukazuje'} skutečnou polohu. Poznáš je podle zeleného kroužku a štítku „GPS“.`;
+  el.hidden = false; el.classList.remove('mizi');
+  setTimeout(() => el.classList.add('mizi'), 7000); setTimeout(() => { el.hidden = true; }, 7700);
+  el.onclick = () => { el.hidden = true; };
+};
 
 /* ---------- panel a záložky ---------- */
 const panel = $('panel'), obsah = $('obsah');

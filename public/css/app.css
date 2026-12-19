@@ -194,3 +194,7 @@ body.v-kabine #nacitani{display:none}
 .aktualizace{position:fixed;left:var(--m3);right:var(--m3);top:calc(env(safe-area-inset-top) + var(--m3));z-index:60;display:flex;align-items:center;gap:var(--m3);background:#fff6d8;border:2px solid #d9a12c;border-radius:var(--r);padding:var(--m2) var(--m3);box-shadow:2px 3px 0 rgba(107,79,58,.25);font-weight:800}
 .aktualizace span{flex:1}.aktualizace button{width:auto;min-height:40px;padding:0 var(--m4);margin:0}
 #hlava{cursor:pointer}#hlava:active{transform:translate(1px,2px)}
+#gps-zprava{position:fixed;left:50%;top:calc(var(--nahore) + 56px);transform:translateX(-50%);z-index:6;max-width:min(92vw,420px);background:#eafaf0;border:2px solid #1f9d55;border-radius:var(--r);padding:var(--m2) var(--m3);box-shadow:1px 2px 0 rgba(107,79,58,.25);font-size:14px;text-align:center;transition:opacity .6s}
+#gps-zprava b{display:block;color:#14713c;font-size:15px}
+#gps-zprava[hidden]{display:none}#gps-zprava.mizi{opacity:0}
+body.v-kabine #gps-zprava{display:none}
