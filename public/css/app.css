@@ -198,3 +198,4 @@ body.v-kabine #nacitani{display:none}
 #gps-zprava b{display:block;color:#14713c;font-size:15px}
 #gps-zprava[hidden]{display:none}#gps-zprava.mizi{opacity:0}
 body.v-kabine #gps-zprava{display:none}
+.pohled-prepinac button[data-p=najit]{flex:0 0 auto;padding:6px 12px}

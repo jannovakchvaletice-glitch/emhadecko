@@ -1,6 +1,14 @@
 {
   "verze": [
     {
+      "verze": "1.14",
+      "datum": "2026-12-19",
+      "zmeny": [
+        "Při jízdě se mapa s vozidlem neposouvá (při velkém přiblížení to trhalo) a ukazuje jen vozidlo, kterým jedeš.",
+        "Na vozidlo se mapa přesune při nástupu, při návratu z kabiny a tlačítkem „📍 Najít“."
+      ]
+    },
+    {
       "verze": "1.13",
       "datum": "2026-12-19",
       "zmeny": [

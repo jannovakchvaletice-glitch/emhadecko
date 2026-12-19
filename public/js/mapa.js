@@ -321,7 +321,7 @@ export function vytvorMapu(cv, svet, provoz) {
     let n = 0, nGps = 0;
     for (const q of list) {
       const sel = (M.vybrano && M.vybrano.v && M.vybrano.v.id === q.v.id) || (M.sledovany && M.sledovany(q.v));
-      if (!filtr[q.v.druh] && !sel) continue;
+      if ((!filtr[q.v.druh] || M.jenVybrane) && !sel) continue;   // při jízdě jen vozidlo, kterým hráč jede
       // vozidlo mimo území s mapovým podkladem se ukáže, až na mapu vjede (sledovaný spoj hry venku vždy)
       if (!sel && !svet.naMape(q.x, q.y)) continue;
       const [sx, sy] = toScreen(q.x, q.y); if (!inView(sx, sy)) continue; n++;

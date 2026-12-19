@@ -96,7 +96,7 @@ let jizda = null;
 const kabina = vytvorKabinu({ svet, provoz, onPokyn: p => { if (jizda && jizda.rezim === 'ridit') rekniNahlas(slovne(p.rec)); } });
 // ovládání přímo v kabině: zpět na mapu, vystoupit (panel s jízdním řádem je v kabině schovaný)
 const akceKabiny = {
-  mapa: () => { if (!jizda) return; jizda.pohled = 'mapa'; kabina.stop(); mapa.pauza = false; vykresliJizdu(true); },
+  mapa: () => { if (!jizda) return; jizda.pohled = 'mapa'; kabina.stop(); mapa.pauza = false; najdiVozidlo(); vykresliJizdu(true); },
   konec: () => { rekniNahlas('Vystupuješ. Hezký den!'); konecJizdy(); ui.zavri(); },
 };
 function doKabiny() { if (!jizda) return; jizda.pohled = 'kabina'; ui.zavri(); mapa.pauza = true; kabina.start(jizda.v, jizda.t, jizda.rezim === 'ridit', akceKabiny); }
@@ -111,20 +111,19 @@ async function svezt(v, rezim = 'svezt') {
   jizda = { v, t, zs: t.zastavky.map(z => ({ ...z, x: P.x(z.lon), y: P.y(z.lat) })), dalsi: '', pauza: 0, timer: null, rezim, pohled: rezim === 'ridit' ? 'kabina' : 'mapa' };
   mapa.vybrano = { v }; mapa.sledovany = x => x.id === v.id;
   mapa.cam.s = Math.max(mapa.cam.s, 0.35);
-  // kamera jede s vozidlem; když hráč s mapou pohne, chvíli počká
-  mapa.onFrame = () => {
-    if (!jizda || Date.now() < jizda.pauza) return;
-    const q = mapa.polohy.find(x => x.v.id === v.id); if (!q) return;
-    const posun = (ui.vyska() - 70) / 2 / mapa.cam.s;
-    mapa.cam.x += (q.x - mapa.cam.x) * 0.12; mapa.cam.y += (q.y + posun - mapa.cam.y) * 0.12;
-  };
-  { const q = mapa.polohy.find(x => x.v.id === v.id) || provoz.polohy(Date.now()).find(x => x.v.id === v.id);
-    if (q) { mapa.cam.x = q.x; mapa.cam.y = q.y + (ui.vyska() - 70) / 2 / mapa.cam.s; } }   // hned k vozidlu, pak plynule s ním
+  // mapa se s jízdou neposouvá (trhalo by to při velkém přiblížení); na mapě je jen vozidlo, kterým jedeš.
+  // Na začátku jízdy a tlačítkem „Najít vozidlo“ se mapa na vozidlo jednou přesune.
+  mapa.jenVybrane = true;
+  najdiVozidlo();
   rekniNahlas(rezim === 'ridit' ? `Jsi v kabině. ${DRUH[v.druh]} ${v.linka}, směr ${jmeno(t.smer)}. Sleduj, co dělá ${v.druh === 'vlak' ? 'strojvedoucí' : 'řidič'}.` : `Vítej na palubě. ${DRUH[v.druh]} ${v.linka}, směr ${jmeno(t.smer)}.`);
   if (jizda.pohled === 'kabina') doKabiny(); else vykresliJizdu(true);
   jizda.timer = setInterval(() => vykresliJizdu(false), 2000);
 }
-$('mapa').addEventListener('pointerdown', () => { if (jizda) jizda.pauza = Date.now() + 8000; });
+function najdiVozidlo() {
+  if (!jizda) return;
+  const q = mapa.polohy.find(x => x.v.id === jizda.v.id) || provoz.polohy(Date.now()).find(x => x.v.id === jizda.v.id);
+  if (q) { mapa.cam.x = q.x; mapa.cam.y = q.y + (ui.vyska() - 70) / 2 / mapa.cam.s; }
+}
 function vykresliJizdu(prvni) {
   if (!jizda) return;
   const { v, t, zs } = jizda, q = mapa.polohy.find(x => x.v.id === v.id) || provoz.polohy(Date.now()).find(x => x.v.id === v.id);
@@ -138,7 +137,7 @@ function vykresliJizdu(prvni) {
   const okno = svet.obce.map(o => ({ o, d: Math.hypot(o.x - q.x, o.y - q.y) })).filter(x => x.d < 2500).sort((a, b) => a.d - b.d).slice(0, 3).map(x => x.o.n);
   const dalsiZs = iD >= 0 ? zs.slice(iD, iD + 6) : [];
   const ps = kabina.stav();
-  const prepinac = `<div class="pohled-prepinac"><button data-p="mapa" class="${jizda.pohled === 'mapa' ? 'vybrano' : ''}">🗺️ Mapa</button><button data-p="kabina" class="${jizda.pohled === 'kabina' ? 'vybrano' : ''}">${v.druh === 'vlak' ? '🚆' : '🚌'} Z kabiny</button></div>`;
+  const prepinac = `<div class="pohled-prepinac"><button data-p="mapa" class="${jizda.pohled === 'mapa' ? 'vybrano' : ''}">🗺️ Mapa</button><button data-p="kabina" class="${jizda.pohled === 'kabina' ? 'vybrano' : ''}">${v.druh === 'vlak' ? '🚆' : '🚌'} Z kabiny</button><button data-p="najit">📍 Najít</button></div>`;
   const kroky = jizda.rezim === 'ridit' ? `<ol class="kroky-ridice">${KROKY.slice(1).map((k, i) => `<li class="${ps && ps.krok === i + 1 ? 'ted' : ''}">${k}</li>`).join('')}</ol><p class="pozn">Pokyny podle skutečné polohy a jízdního řádu – ne na sekundu přesně.</p>` : '';
   const h = `${prepinac}<div class="led-tabule">${esc(v.linka)} ▸ ${esc(jmeno(t.smer))}</div>${kroky}
     <p class="smer">${q.stoji ? `Stojíme v zastávce <b>${esc(jmeno(u.do))}</b>` : `Příští zastávka: <b>${esc(jmeno(dalsi || ''))}</b>${za != null ? ` · za ${za || '<1'} min` : ''}`}${u && u.zp ? ` · <span class="pozde">+${u.zp} min</span>` : ''}</p>
@@ -154,13 +153,14 @@ function konecJizdy(nechatPanel) {
   if (!jizda) return;
   kabina.stop(); mapa.pauza = false;
   clearInterval(jizda.timer); jizda = null;
-  mapa.onFrame = null; mapa.sledovany = null; mapa.vybrano = null; mapa.trasy = []; aktTrasa = null;
+  mapa.onFrame = null; mapa.sledovany = null; mapa.vybrano = null; mapa.jenVybrane = false; mapa.trasy = []; aktTrasa = null;
   if (!nechatPanel) panel.classList.remove('nizky');
 }
 $('zavrit').addEventListener('click', () => konecJizdy());
 obsah.addEventListener('click', e => {
   const b = jizda && e.target.closest('[data-p]'); if (!b) return;
-  if (b.dataset.p === 'kabina') doKabiny(); else { jizda.pohled = 'mapa'; kabina.stop(); mapa.pauza = false; vykresliJizdu(false); }
+  if (b.dataset.p === 'najit') { najdiVozidlo(); return; }
+  if (b.dataset.p === 'kabina') doKabiny(); else { const zKabiny = jizda.pohled === 'kabina'; jizda.pohled = 'mapa'; kabina.stop(); mapa.pauza = false; if (zKabiny) najdiVozidlo(); vykresliJizdu(false); }
 });
 obsah.addEventListener('click', e => { if (jizda && e.target.closest('[data-a=vystoupit]')) { rekniNahlas('Vystupuješ. Hezký den!'); konecJizdy(); ui.zavri(); } });
 
