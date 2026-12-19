@@ -103,7 +103,9 @@ export class Provoz {
     let st = this.hladke.get(s.id);
     const e0 = st ? c.D - st.D : 0;
     // srovnat skokem jen výjimečně: dlouho nepočítáno, cíl o víc než 1,5 km vpředu, nebo vozidlo stojí napřed déle než minutu
-    if (!st || t - st.t > 10_000 || e0 > 1500 || (e0 < -150 && t - (st.ceka || t) > 60_000)) st = { D: c.D, t };
+    const zdroj = c.gps ? 'gps' : 'odhad';
+    // první GPS poloha opraví odhad hned (zpožděný vlak nemá minutu čekat na trati podle jízdního řádu)
+    if (!st || t - st.t > 10_000 || e0 > 1500 || (st.zdroj === 'odhad' && zdroj === 'gps') || (e0 < -150 && t - (st.ceka || t) > 60_000)) st = { D: c.D, t };
     else if (t > st.t) {
       const dt = t - st.t, e = e0, zakl = c.rych;                  // m/ms
       let D;
@@ -112,6 +114,7 @@ export class Provoz {
       else D = st.D + Math.max(0, zakl * (1 + e / 150)) * dt;      // napřed: zpomalit, od 150 m stát a počkat
       st = { D, t, ceka: e < -150 ? (st.ceka || t) : 0 };
     }
+    st.zdroj = zdroj;
     this.hladke.set(s.id, st);
     const U = s.useky, cum = c.cum;
     let k = 0; while (k < U.length - 1 && st.D > cum[k + 1]) k++;
