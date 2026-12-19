@@ -69,3 +69,17 @@ test('slučování zastávek stejného jména v okolí', () => {
   assert.equal(st[0][3], 'bus');
   assert.ok(hav([st[0][1], st[0][2]], [49.9501, 15.27005]) < 2);
 });
+
+test('přejezdy, mosty a tunely pro pohled z kabiny', async () => {
+  const { prejezdTyp, mostTunel } = await import('../scripts/lib/mapdata.mjs');
+  assert.equal(prejezdTyp({ railway: 'level_crossing', 'crossing:barrier': 'half' }), 'Z');
+  assert.equal(prejezdTyp({ railway: 'level_crossing', 'crossing:barrier': 'no', 'crossing:light': 'yes' }), 'S');
+  assert.equal(prejezdTyp({ railway: 'level_crossing', 'crossing:barrier': 'no', 'crossing:light': 'no' }), 'K');
+  assert.equal(prejezdTyp({ railway: 'level_crossing' }), '?');
+  assert.equal(prejezdTyp({ railway: 'crossing' }), null);            // přechod pro pěší přes koleje se nepočítá
+  assert.equal(mostTunel({ bridge: 'viaduct' }), 'm');
+  assert.equal(mostTunel({ bridge: 'no' }), null);
+  assert.equal(mostTunel({ tunnel: 'yes' }), 't');
+  assert.equal(mostTunel({ tunnel: 'culvert' }), null);
+  assert.equal(mostTunel({ tunnel: 'building_passage' }), null);
+});

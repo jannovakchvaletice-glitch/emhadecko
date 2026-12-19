@@ -1,6 +1,16 @@
 {
   "verze": [
     {
+      "verze": "1.13",
+      "datum": "2026-12-19",
+      "zmeny": [
+        "Pohled z kabiny podle skutečné krajiny (OpenStreetMap) pro vlaky i autobusy: les, pole, louky, voda a zástavba po stranách trasy, skutečné budovy, silnice, polní cesty a potoky.",
+        "Železniční přejezdy podle skutečného zabezpečení – závory, výstražníky s blikajícími světly nebo jen výstražný kříž; v autobuse se závory sklopí, když se blíží vlak.",
+        "Mosty se zábradlím, mosty nad tratí či silnicí a tunely s portálem; v kabině upozornění „Přejezd za … m“ a „Tunel za … m“.",
+        "Mimo území s mapovými daty zůstává obecná krajina jako dřív."
+      ]
+    },
+    {
       "verze": "1.12",
       "datum": "2026-12-19",
       "zmeny": [

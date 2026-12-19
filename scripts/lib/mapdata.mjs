@@ -35,6 +35,24 @@ export function classify(t) {
 }
 
 /* ---------- místa (POI) ---------- */
+/* ---------- krajina pro pohled z kabiny: přejezdy, mosty, tunely ---------- */
+// zabezpečení železničního přejezdu podle značek OSM: Z závory, S světla (výstražník), K jen výstražný kříž, ? neznámé
+export function prejezdTyp(t) {
+  if (!t || t.railway !== 'level_crossing') return null;
+  const b = t['crossing:barrier'], l = t['crossing:light'];
+  if (b && /^(yes|full|half|double_half|gate|gates)$/.test(b)) return 'Z';
+  if (l === 'yes' || t['crossing:activation'] === 'automatic' || t.crossing === 'traffic_signals') return 'S';
+  if (b === 'no' || l === 'no' || t.crossing === 'uncontrolled' || t.crossing === 'unmarked') return 'K';
+  return '?';
+}
+// most ('m') nebo tunel ('t') na trati či silnici; propustky vodních toků a průjezdy budovami se nepočítají
+export function mostTunel(t) {
+  if (!t) return null;
+  if (t.bridge && t.bridge !== 'no') return 'm';
+  if (t.tunnel === 'yes') return 't';
+  return null;
+}
+
 export const POI_TYPES = ['skola', 'skolka', 'divadlo', 'kino', 'obchod', 'nadrazi', 'nemocnice', 'urad', 'posta', 'knihovna', 'hriste', 'sportoviste', 'koupaliste', 'kostel', 'pamatka', 'muzeum'];
 
 export function poiType(t) {
