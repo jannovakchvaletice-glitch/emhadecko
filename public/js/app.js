@@ -111,9 +111,8 @@ async function svezt(v, rezim = 'svezt') {
   jizda = { v, t, zs: t.zastavky.map(z => ({ ...z, x: P.x(z.lon), y: P.y(z.lat) })), dalsi: '', pauza: 0, timer: null, rezim, pohled: rezim === 'ridit' ? 'kabina' : 'mapa' };
   mapa.vybrano = { v }; mapa.sledovany = x => x.id === v.id;
   mapa.cam.s = Math.max(mapa.cam.s, 0.35);
-  // mapa se s jízdou neposouvá (trhalo by to při velkém přiblížení); na mapě je jen vozidlo, kterým jedeš.
-  // Na začátku jízdy a tlačítkem „Najít vozidlo“ se mapa na vozidlo jednou přesune.
-  mapa.jenVybrane = true;
+  // mapa se s jízdou neposouvá (trhalo by to při velkém přiblížení); vozidlo hráče je zvýrazněné, ostatní jezdí dál.
+  // Při nástupu, návratu z kabiny a tlačítkem „Najít“ se mapa na vozidlo jednou přesune.
   najdiVozidlo();
   rekniNahlas(rezim === 'ridit' ? `Jsi v kabině. ${DRUH[v.druh]} ${v.linka}, směr ${jmeno(t.smer)}. Sleduj, co dělá ${v.druh === 'vlak' ? 'strojvedoucí' : 'řidič'}.` : `Vítej na palubě. ${DRUH[v.druh]} ${v.linka}, směr ${jmeno(t.smer)}.`);
   if (jizda.pohled === 'kabina') doKabiny(); else vykresliJizdu(true);
@@ -153,7 +152,7 @@ function konecJizdy(nechatPanel) {
   if (!jizda) return;
   kabina.stop(); mapa.pauza = false;
   clearInterval(jizda.timer); jizda = null;
-  mapa.onFrame = null; mapa.sledovany = null; mapa.vybrano = null; mapa.jenVybrane = false; mapa.trasy = []; aktTrasa = null;
+  mapa.onFrame = null; mapa.sledovany = null; mapa.vybrano = null; mapa.trasy = []; aktTrasa = null;
   if (!nechatPanel) panel.classList.remove('nizky');
 }
 $('zavrit').addEventListener('click', () => konecJizdy());
