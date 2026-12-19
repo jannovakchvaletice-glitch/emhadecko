@@ -12,7 +12,7 @@ export const tripPID = id => { const m = /PID_(\d+_\d+_\d+)/.exec(String(id || '
 export const linkaPID = l => String(l || '').replace(/^MHD\s*/i, '').trim();
 
 export class Provoz {
-  constructor(svet) { this.svet = svet; this.list = []; this.stav = 'načítám'; this.cas = 0; this.onChange = () => {}; this.cache = new Map(); this.gps = new Map(); this.gpsPar = new Map(); this.gpsVypnuto = 0; this.gpsOznameno = false; this.onGps = () => {}; }
+  constructor(svet) { this.svet = svet; this.list = []; this.stav = 'načítám'; this.cas = 0; this.onChange = () => {}; this.cache = new Map(); this.gps = new Map(); this.gpsPar = new Map(); this.gpsVypnuto = 0; this.gpsOznameno = false; this.hladke = new Map(); this.onGps = () => {}; }
 
   start() {
     const go = () => { if (document.visibilityState === 'visible') this.nacti(); };
@@ -50,42 +50,72 @@ export class Provoz {
       if (par.has(s.id) || !volne.length) continue;
       const p = poloha(s, now); if (!p) continue;
       let nej = null, dmin = GPS_PAROVANI_M;
-      for (const g of volne) { if (obsazeno.has(g.t) || linkaPID(g.l) !== linkaPID(s.linka)) continue; const d = Math.hypot(g.x - p.x, g.y - p.y); if (d < dmin) { dmin = d; nej = g; } }
+      for (const g of volne) {
+        if (obsazeno.has(g.t) || linkaPID(g.l) !== linkaPID(s.linka)) continue;
+        // opačný směr téže linky nepárovat: směr jízdy podle GPS musí souhlasit se směrem trasy
+        if (g.b != null && p.a != null) { const r = Math.abs(((g.b - 90) * Math.PI / 180 - p.a + 3 * Math.PI) % (2 * Math.PI) - Math.PI); if (r > Math.PI * 0.55) continue; }
+        const d = Math.hypot(g.x - p.x, g.y - p.y); if (d < dmin) { dmin = d; nej = g; }
+      }
       if (nej) { par.set(s.id, nej.t); obsazeno.add(nej.t); }
     }
     this.gpsPar = par;
     if (par.size && !this.gpsOznameno) { this.gpsOznameno = true; try { this.onGps(par.size); } catch { /* */ } }
   }
-  // poloha podle GPS: promítnout na trasu spoje a mezi aktualizacemi posouvat rychlostí úseku; jinak null (odhad)
-  gpsPoloha(s, t) {
+  // Cíl polohy spoje jako vzdálenost D podél celé trasy spoje (součet úseků): z GPS, nebo z jízdního řádu.
+  // Zobrazená poloha k cíli plynule dojíždí (viz poloha), takže vozidlo nikdy necouvá ani neskáče.
+  cil(s, t) {
+    const U = s.useky, cum = [0]; for (const u of U) cum.push(cum[cum.length - 1] + u.r.total);
+    let odh = null;
+    if (!(t < U[0].odj || t > U[U.length - 1].prij + 60_000)) for (let i = 0; i < U.length; i++) {
+      const u = U[i];
+      if (t >= u.odj && t <= u.prij) { const dur = (u.prij - u.odj) || 1; odh = { D: cum[i] + (t - u.odj) / dur * u.r.total, i, rych: u.r.total / dur, stoji: false }; break; }
+      if (t > u.prij && (i === U.length - 1 || t < U[i + 1].odj)) { odh = { D: cum[i + 1], i, rych: 0, stoji: true, dalsi: U[i + 1] || null }; break; }
+    }
     const tr = this.gpsPar.get(s.id), g = tr && this.gps.get(tr);
-    if (!g || t - g.tPrij > GPS_STARI) return null;
-    let nej = null;
-    for (let i = 0; i < s.useky.length; i++) {
-      const u = s.useky[i], pr = promitni(u.r, g.x, g.y);
-      if (pr && (!nej || pr.vzd < nej.vzd)) nej = { ...pr, i, u };
+    if (g && t - g.tPrij <= GPS_STARI) {
+      // úsek trasy, na který GPS padá; při více možnostech ten nejblíž dosavadní poloze (smyčky, zpáteční jízda po téže silnici)
+      const ref = this.hladke.get(s.id)?.D ?? odh?.D;
+      let nej = null;
+      for (let i = 0; i < U.length; i++) {
+        const pr = promitni(U[i].r, g.x, g.y); if (!pr || pr.vzd >= GPS_NA_TRASE_M) continue;
+        const D = cum[i] + pr.d, skore = ref != null ? Math.abs(D - ref) : pr.vzd;
+        if (!nej || skore < nej.skore) nej = { D, i, skore };
+      }
+      const gpsZp = g.d != null ? Math.round(g.d / 60) : null;
+      if (nej) {
+        const u = U[nej.i], rych = u.r.total / Math.max(1, u.prij - u.odj), stoji = g.s === 'at_stop';
+        const D = stoji ? nej.D : Math.min(cum[nej.i + 1], nej.D + rych * Math.max(0, t - g.tPrij));
+        const naKonci = !stoji && D >= cum[nej.i + 1] - 1;
+        return { D, i: nej.i, rych: stoji || naKonci ? 0 : rych, stoji: stoji || naKonci, dalsi: stoji || naKonci ? U[nej.i + 1] || null : u, gps: true, gpsZp, cum };
+      }
+      // GPS mimo trasu spoje (objížďka): ukázat skutečnou polohu se směrem podle GPS
+      return { mimo: { x: g.x, y: g.y, ...(g.b != null ? { a: (g.b - 90) * Math.PI / 180 } : {}), usek: odh ? U[odh.i] : null, dalsi: odh ? (odh.dalsi ?? U[odh.i]) : null, stoji: g.s === 'at_stop', gps: true, gpsZp } };
     }
-    let x = g.x, y = g.y, a = g.b != null ? (g.b - 90) * Math.PI / 180 : null, usek = null, dalsi = null, stoji = g.s === 'at_stop';
-    if (nej && nej.vzd < GPS_NA_TRASE_M) {
-      const u = nej.u, rych = u.r.total / Math.max(1, (u.prij - u.odj));
-      const d = stoji ? nej.d : Math.min(u.r.total, nej.d + rych * Math.max(0, t - g.tPrij));
-      const p = along(u.r, d); x = p.x; y = p.y;
-      if (a == null) a = smerNa(u.r, d) ?? p.a;
-      usek = u; dalsi = stoji ? (s.useky[nej.i + 1] || null) : u;
-      if (!stoji && d >= u.r.total - 1) { stoji = true; dalsi = s.useky[nej.i + 1] || null; }
-    }
-    // plynulý přechod z poslední zobrazené polohy (1,5 s), aby vozidlo neskákalo
-    if (g.z && t - g.z.t < 1500) { const k = (t - g.z.t) / 1500; x = g.z.x + (x - g.z.x) * k; y = g.z.y + (y - g.z.y) * k; }
-    g.zobr = { x, y };
-    return { x, y, ...(a != null ? { a } : {}), usek, dalsi, stoji, gps: true, gpsZp: g.d != null ? Math.round(g.d / 60) : null };
+    return odh && { ...odh, cum };
   }
-  // výsledná poloha: GPS, pokud je čerstvá; jinak odhad z jízdního řádu
+  // výsledná poloha: k cíli (GPS nebo jízdní řád) se dojíždí plynule – vpřed nanejvýš o něco rychleji,
+  // když je vozidlo pozadu; když je napřed, zpomalí a počká. Velký rozdíl (jiná data) se srovná skokem.
   poloha(s, t) {
-    const odhad = this.ukazka ? demoPos(s, t) : poloha(s, t);
-    if (this.ukazka) return odhad;
-    const g = this.gpsPoloha(s, t);
-    if (!g) return odhad;
-    return { ...(odhad || {}), ...g, usek: g.usek || (odhad && odhad.usek), dalsi: g.dalsi ?? (odhad && odhad.dalsi) };
+    if (this.ukazka) return demoPos(s, t);
+    const c = this.cil(s, t);
+    if (!c) { this.hladke.delete(s.id); return null; }
+    if (c.mimo) { this.hladke.delete(s.id); return c.mimo; }
+    let st = this.hladke.get(s.id);
+    if (!st || t - st.t > 10_000 || c.D - st.D > 2000 || c.D - st.D < -800) st = { D: c.D, t };
+    else if (t > st.t) {
+      const dt = t - st.t, e = c.D - st.D, zakl = c.rych;           // m/ms
+      let D;
+      if (e >= 0) D = Math.min(c.D, st.D + (zakl + e / 6000 + 0.002) * dt);  // dohnat zhruba za 6 s
+      else D = st.D + Math.max(0, zakl * (1 + e / 150)) * dt;      // napřed: zpomalit, od 150 m stát
+      st = { D, t };
+    }
+    this.hladke.set(s.id, st);
+    const U = s.useky, cum = c.cum;
+    let k = 0; while (k < U.length - 1 && st.D > cum[k + 1]) k++;
+    const d = Math.max(0, Math.min(U[k].r.total, st.D - cum[k])), p = along(U[k].r, d); if (!p) return null;
+    const uh = smerNa(U[k].r, d), dojel = c.stoji && st.D >= c.D - 1;
+    return { x: p.x, y: p.y, a: uh ?? p.a, usek: dojel ? U[c.i] : U[k], dalsi: dojel ? c.dalsi : U[k], stoji: dojel,
+      ...(c.gps ? { gps: true, gpsZp: c.gpsZp } : {}) };
   }
 
   // trasa úseku v metrech; stejná polyline se nepřevádí znovu

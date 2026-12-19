@@ -33,3 +33,22 @@ test('GPS: párování podle ID, náhradně podle linky; stará GPS → odhad', 
   assert.ok(!P.poloha(s1, now).gps);                                // starší než 90 s → odhad
   const pr = promitni(r, 500, 30); assert.equal(Math.round(pr.d), 500); assert.equal(Math.round(pr.vzd), 30);
 });
+
+test('plynulá poloha: nová GPS za vozidlem ho nevrátí, GPS před ním ho nechá dojet, směr podle trasy', () => {
+  const svet = { proj: { x: lon => lon * 1000, y: lat => -lat * 1000 } };
+  const P = new Provoz(svet), t0 = 1_000_000;
+  const r = route([[0, 0], [2000, 0]]);
+  const s = { id: 'x_cz-PID_1_2_3', linka: '405', druh: 'bus', useky: [{ odj: t0 - 100_000, prij: t0 + 100_000, r, z: 'A', do: 'B', zp: 0 }] };
+  P.list = [s];
+  P.gps = new Map([['1_2_3', { t: '1_2_3', l: '405', x: 1000, y: 0, b: 270, d: 0, s: 'on_track', tPrij: t0 }]]);   // GPS jede „pozpátku“ podle bearing
+  P.parujGps();
+  let q = P.poloha(s, t0); assert.ok(Math.abs(q.x - 1000) < 1);
+  assert.ok(Math.abs(q.a) < 0.01);                                     // světla ve směru trasy (na východ), ne podle GPS
+  const xs = [];
+  P.gps.get('1_2_3').x = 900; P.gps.get('1_2_3').tPrij = t0 + 1000;  // nová GPS o 100 m zpět
+  for (let t = t0 + 1000; t <= t0 + 15000; t += 500) xs.push(P.poloha(s, t).x);
+  assert.ok(xs.every((x, i) => i === 0 || x >= xs[i - 1] - 1e-9));     // nikdy necouvá
+  P.gps.get('1_2_3').x = 1500; P.gps.get('1_2_3').tPrij = t0 + 15000; // GPS o kus dál
+  const a = P.poloha(s, t0 + 15500).x, b = P.poloha(s, t0 + 30000).x;
+  assert.ok(b > a && b - a < 900 && a < 1500);                         // dojíždí plynule, neskočí
+});

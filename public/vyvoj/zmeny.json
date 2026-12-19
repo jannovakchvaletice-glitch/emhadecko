@@ -1,6 +1,15 @@
 {
   "verze": [
     {
+      "verze": "1.15",
+      "datum": "2026-12-19",
+      "zmeny": [
+        "Oprava: vozidla už necouvají a neskáčou – po nové poloze z GPS nebo novém jízdním řádu k ní plynule dojedou; když jsou napřed, zpomalí a počkají.",
+        "Oprava: světla a natočení vozidla vždy ve směru jízdy po trase.",
+        "GPS vozidlo opačného směru téže linky se už ke spoji nepřiřadí."
+      ]
+    },
+    {
       "verze": "1.14",
       "datum": "2026-12-19",
       "zmeny": [
