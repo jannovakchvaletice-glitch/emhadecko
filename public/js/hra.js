@@ -14,7 +14,7 @@ const BARVA = { vlak: C.vlak, bus: '#d99a1e', mhd: C.mhd };
 const MAX_PESKY = 2500;     // dál už pěšky ne (vzdušnou čarou × oklika)
 const PRESTUP_MIN = 2;      // na přestup aspoň 2 minuty
 
-export function vytvorHru({ mapa, svet, ui, venku }) {
+export function vytvorHru({ mapa, svet, ui, venku, onVolna }) {
   let S = null;
 
   const odznak = (l, d) => `<span class="linka ${d}">${esc(l)}</span>`;
@@ -28,6 +28,7 @@ export function vytvorHru({ mapa, svet, ui, venku }) {
     const hotovo = u => (hv[u] || 0) > 0;
     const odemceno = l => l === 1 || UKOLY.filter(u => u.uroven === l - 1).filter(u => hotovo(u.id)).length >= 2 || l === 0;
     let h = `<h2>Hraj a uč se cestovat</h2><p class="smer">${D.body} bodů · ${Object.keys(hv).length} splněných úkolů · ${D.zastavky.length} zastávek ve sbírce</p>`;
+    if (onVolna) h += `<h3 class="uroven">Jezdi sám</h3><p class="pozn">Řiď autobus po skutečných silnicích nebo vlak po skutečných kolejích. Na zastávkách nabírej cestující a vez je do jejich cíle. Začneš u zastávky nejblíž středu mapy.</p><div class="volna-start"><button class="hlavni" data-volna="bus">🚌 Autobus</button><button class="hlavni" data-volna="vlak">🚆 Vlak</button></div>`;
     for (const L of UROVNE) {
       const ok = odemceno(L.id);
       h += `<h3 class="uroven">${L.id}. ${esc(L.nazev)} ${ok ? '' : '<small>🔒 splň 2 úkoly z předchozí úrovně</small>'}</h3><p class="pozn">${esc(L.popis)}</p><div class="ukoly">`;
@@ -38,7 +39,7 @@ export function vytvorHru({ mapa, svet, ui, venku }) {
     h += `<h3 class="uroven">Moje cesty</h3>`;
     h += vlastni.length ? `<div class="ukoly">${vlastni.map(u => `<button class="ukol" data-ukol="${u.id}"><b>${esc(u.nazev)}</b><span class="hv">${'★'.repeat(hv[u.id] || 0)}</span></button>`).join('')}</div>`
       : `<p class="pozn">Přidej si v záložce <b>Já</b> aspoň dvě svá místa (domov, babička, škola…) a budeš tu mít cesty mezi nimi.</p>`;
-    ui.otevri(h, el => el.querySelectorAll('[data-ukol]').forEach(b => b.onclick = () => zacni([...UKOLY, ...vlastni].find(u => u.id === b.dataset.ukol))));
+    ui.otevri(h, el => { el.querySelectorAll('[data-ukol]').forEach(b => b.onclick = () => zacni([...UKOLY, ...vlastni].find(u => u.id === b.dataset.ukol))); el.querySelectorAll('[data-volna]').forEach(b => b.onclick = () => onVolna(b.dataset.volna)); });
     ui.naStranku();
     vycisti();
   }

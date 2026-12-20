@@ -1,2 +1,2 @@
 // Číslo verze aplikace – musí odpovídat první položce v /vyvoj/zmeny.json (hlídá test).
-export const VERZE_APP = '1.16';
+export const VERZE_APP = '1.17';

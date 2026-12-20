@@ -317,7 +317,7 @@ export function vytvorMapu(cv, svet, provoz) {
   }
   M.polohy = [];
   function drawVozidla(now) {
-    const list = provoz.polohy(now); M.polohy = list;
+    const list = M.moje ? provoz.polohy(now).concat(M.moje(now)) : provoz.polohy(now); M.polohy = list;   // M.moje: vozidlo hráče ve volné jízdě
     let n = 0, nGps = 0;
     for (const q of list) {
       const sel = (M.vybrano && M.vybrano.v && M.vybrano.v.id === q.v.id) || (M.sledovany && M.sledovany(q.v));

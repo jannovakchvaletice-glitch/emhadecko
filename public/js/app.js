@@ -10,6 +10,7 @@ import { POI, C } from './styl.js';
 import { POJMY, pojem } from './pojmy.js';
 import { pruvodceJizdenkou } from './jizdenky.js';
 import { vytvorKabinu, KROKY, slovne } from './kabina.js';
+import { vytvorVolnouJizdu } from './volna.js';
 import { decode, bezVybezku } from './geo.js';
 import { P as POCASI, hlidejPocasi } from './pocasi.js';
 import { VERZE_APP } from './verze.js';
@@ -43,10 +44,12 @@ const ui = {
 $('zavrit').onclick = () => { if (zalozka === 'mapa') { mapa.vybrano = null; mapa.trasy = []; aktTrasa = null; } ui.zavri(); };
 
 const venku = vytvorVenku({ mapa, svet, ui });
-const hra = vytvorHru({ mapa, svet, ui, venku });
+let volna = null;   // volná jízda (založí se níž, až je kabina)
+const hra = vytvorHru({ mapa, svet, ui, venku, onVolna: druh => volna && volna.start(druh) });
 
 function prepni(z) {
   if (jizda) konecJizdy();
+  if (volna && volna.bezi()) volna.stop();
   if (zalozka === 'hra' && z !== 'hra') hra.ukonci();
   zalozka = z;
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.z === z ? 'page' : 'false'));
@@ -99,6 +102,8 @@ function infoVozidlo(v, q) {
 let jizda = null;
 // pohled z kabiny; v režimu Řídit hlásí pokyny řidiče nahlas
 const kabina = vytvorKabinu({ svet, provoz, onPokyn: p => { if (jizda && jizda.rezim === 'ridit') rekniNahlas(slovne(p.rec)); } });
+// volná jízda: hráč sám řídí autobus nebo vlak a vozí cestující (kabina sdílená s jízdou skutečným spojem)
+volna = vytvorVolnouJizdu({ svet, mapa, ui, kabina });
 // ovládání přímo v kabině: zpět na mapu, vystoupit (panel s jízdním řádem je v kabině schovaný)
 const akceKabiny = {
   mapa: () => { if (!jizda) return; jizda.pohled = 'mapa'; kabina.stop(); mapa.pauza = false; najdiVozidlo(); vykresliJizdu(true); },

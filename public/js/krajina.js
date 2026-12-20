@@ -38,7 +38,7 @@ export function spojRozsahy(r, mezera = 12) {
 const hash = k => { let h = (k * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822507) >>> 0; h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 
 // rozbor dlaždice (pole zakódovaných čar podle třídy) do ploch, čar a budov ve světových metrech
-export function rozeberDlazdici(l, P) {
+export function rozeberDlazdici(l, P, bi = []) {
   const d = { plochy: {}, cary: [], budovy: [] };
   for (const [c, arr] of Object.entries(l || {})) {
     for (let i = 0; i < arr.length; i++) {
@@ -48,7 +48,7 @@ export function rozeberDlazdici(l, P) {
         let sx = 0, sy = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, A = 0;
         for (let k = 0, j = pts.length - 1; k < pts.length; j = k++) { A += pts[j][0] * pts[k][1] - pts[k][0] * pts[j][1]; }
         for (const [x, y] of pts) { sx += x; sy += y; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-        d.budovy.push({ id: arr[i].slice(0, 12) + arr[i].length, x: sx / pts.length, y: sy / pts.length, plocha: Math.abs(A / 2), sirka: Math.max(x1 - x0, y1 - y0) });
+        d.budovy.push({ id: arr[i].slice(0, 12) + arr[i].length, x: sx / pts.length, y: sy / pts.length, plocha: Math.abs(A / 2), sirka: Math.max(x1 - x0, y1 - y0), pts, ccw: A > 0, info: bi[i] || '' });
       } else if (PLOCHY.includes(c)) {
         let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
         for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -73,11 +73,17 @@ function mriz(G = 60) {
 export function pripravDoplnky(j, P) {
   const D = { prejezdy: mriz(), cary: mriz() };
   for (const [la, lo, t] of j.p || []) { const x = P.x(lo), y = P.y(la); D.prejezdy.pridej(x, y, { x, y, t }); }
-  for (const k of ['mz', 'ms', 'tz', 'ts']) for (const s of j[k] || []) {
+  for (const k of ['mz', 'ms', 'tz', 'ts', 'mf', 'tf']) for (const s of j[k] || []) {
     let pts; try { pts = decode(s).map(q => [P.x(q[1]), P.y(q[0])]); } catch { continue; }
     for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], u = { k, a, b }, L = Math.hypot(b[0] - a[0], b[1] - a[1]);
       for (let t = 0; t <= L; t += 40) D.cary.pridej(a[0] + (b[0] - a[0]) * t / (L || 1), a[1] + (b[1] - a[1]) * t / (L || 1), u); D.cary.pridej(b[0], b[1], u); }
   }
+  // nástupiště (čáry/plochy s číslem), zastávky autobusu, přístřešky a hlavní návěstidla
+  D.nast = []; D.nastMriz = mriz(80);
+  (j.np || []).forEach(([e, ref], i) => { let pts; try { pts = decode(e).map(q => [P.x(q[1]), P.y(q[0])]); } catch { return; } const n = { i, pts, ref }; D.nast.push(n); for (const q of pts) D.nastMriz.pridej(q[0], q[1], n); });
+  D.bus = mriz(); for (const [la, lo, f] of j.bz || []) { const x = P.x(lo), y = P.y(la); D.bus.pridej(x, y, { x, y, f }); }
+  D.pristr = mriz(); for (const [la, lo] of j.ps || []) { const x = P.x(lo), y = P.y(la); D.pristr.pridej(x, y, { x, y }); }
+  D.navest = mriz(); for (const [la, lo] of j.nv || []) { const x = P.x(lo), y = P.y(la); D.navest.pridej(x, y, { x, y }); }
   return D;
 }
 // leží bod na mostě / v tunelu daného druhu (souběžně se směrem dir, je-li zadán)?
@@ -106,7 +112,7 @@ export function vytvorKrajinu(svet, nacti = url => fetch(url).then(r => { if (!r
     if (!nacita.has(k) && nacita.size < 6) {
       nacita.add(k);
       nacti(svet.base + 't/' + k + '.json?v=' + encodeURIComponent(svet.meta.vytvoreno || svet.meta.v || ''))
-        .then(j => { dlazdice.set(k, { ...rozeberDlazdici(j.l, P()), pouzito: Date.now() }); uklid(); })
+        .then(j => { dlazdice.set(k, { ...rozeberDlazdici(j.l, P(), j.bi), pouzito: Date.now() }); uklid(); })
         .catch(() => { dlazdice.set(k, { plochy: {}, cary: [], budovy: [], pouzito: Date.now() }); })
         .finally(() => nacita.delete(k));
     }
@@ -152,7 +158,7 @@ export function vytvorKrajinu(svet, nacti = url => fetch(url).then(r => { if (!r
       const tiles = []; let chybi = false;
       for (const k of klice) { const t = dlazdice_(k); if (t === undefined) chybi = true; else if (t) tiles.push(t); }
       if (chybi || doplnkyStav === 'nacita') return null;
-      const U = { znamo: tiles.length > 0, budovy: [], stromy: [], cesty: [], krizeni: [], most: [], tunel: [] };
+      const U = { znamo: tiles.length > 0, budovy: [], stromy: [], cesty: [], krizeni: [], most: [], tunel: [], nastupiste: [], navestidla: [], pristresky: [], busZast: [] };
       if (!U.znamo) { useky.set(i, U); return U; }
       const blizko = (p, max) => { let d = 1e9; for (const v of vz) { const e = Math.hypot(v.p[0] - p[0], v.p[1] - p[1]); if (e < d) d = e; } return d < max ? d : -1; };
       // silnice, cesty, vodní toky (a koleje u autobusu) do 250 m od trasy
@@ -167,6 +173,33 @@ export function vytvorKrajinu(svet, nacti = url => fetch(url).then(r => { if (!r
         const d = blizko([b.x, b.y], 150); if (d < 0) continue; videno.add('b' + b.id);
         if (d > (vlak ? 6 : 8)) U.budovy.push(b);
       }
+      // místní souřadnice bodu vůči trase úseku: w (vzdálenost podél trasy), o (vpravo +)
+      const jA = Math.max(1, lowerIdx(T.cum, w0 - 600)), jB = Math.min(T.pts.length - 1, lowerIdx(T.cum, w1 + 600) + 1);
+      const naTrasu = q => {   // kolmý průmět na trasu v okolí úseku → { w, o }
+        let nej = null;
+        for (let k = jA; k <= jB; k++) { const a = T.pts[k - 1], b = T.pts[k], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+          const u = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (L * L))), px = a[0] + dx * u, py = a[1] + dy * u, d = Math.hypot(q[0] - px, q[1] - py);
+          if (!nej || d < nej.d) nej = { d, w: T.cum[k - 1] + u * L, o: (-(q[0] - px) * dy + (q[1] - py) * dx) / L }; }
+        return nej && nej.d < 60 ? { w: nej.w, o: nej.o } : null; };
+      if (doplnky && doplnky.nast) {
+        // nástupiště podél trasy (jen u vlaku): rozsah w a vzdálenost hran od osy koleje
+        if (vlak) for (const v of vz.filter((_, k) => k % 4 === 0)) for (const n of doplnky.nastMriz.kolem(v.p[0], v.p[1])) {
+          if (videno.has('n' + n.i)) continue;
+          const pr = n.pts.map(naTrasu).filter(Boolean); if (pr.length < 2) continue;
+          const os = pr.map(q => q.o), om = os.reduce((a, b) => a + b, 0) / os.length; if (Math.abs(om) > 14 || Math.abs(om) < 1.5) continue;
+          videno.add('n' + n.i);
+          const ws = pr.map(q => q.w), str = Math.sign(om), blizko = Math.min(...os.map(o => Math.abs(o))), daleko = Math.max(...os.map(o => Math.abs(o)));
+          const o1 = str * Math.max(1.75, Math.min(blizko, 3.5)), o2 = str * Math.max(Math.abs(o1) + 2.5, daleko);   // čára nástupiště = jeho hrana → šířka aspoň 2,5 m
+          U.nastupiste.push({ w0: Math.min(...ws), w1: Math.max(...ws), o1, o2, ref: n.ref });
+        }
+        for (const v of vz.filter((_, k) => k % 3 === 0)) {
+          if (vlak) for (const q of doplnky.navest.kolem(v.p[0], v.p[1])) { const t = naTrasu([q.x, q.y]); const id = 's' + Math.round(q.x) + ':' + Math.round(q.y); if (t && t.o > 1.5 && t.o < 6 && !videno.has(id)) { videno.add(id); U.navestidla.push(t); } }
+          for (const q of doplnky.pristr.kolem(v.p[0], v.p[1])) { const t = naTrasu([q.x, q.y]); const id = 'p' + Math.round(q.x) + ':' + Math.round(q.y); if (t && Math.abs(t.o) > 2 && Math.abs(t.o) < 16 && !videno.has(id)) { videno.add(id); U.pristresky.push(t); } }
+          if (!vlak) for (const q of doplnky.bus.kolem(v.p[0], v.p[1])) { const t = naTrasu([q.x, q.y]); const id = 'z' + Math.round(q.x) + ':' + Math.round(q.y); if (t && Math.abs(t.o) < 14 && !videno.has(id)) { videno.add(id); U.busZast.push({ ...t, f: q.f }); } }
+        }
+      }
+      // ulice ve městě: chodníky u silnic v zástavbě
+      for (const s of U.cesty) if (/^[RTs]$/.test(s.c)) { const c = tridaBodu((s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2); s.mesto = c === 'L' || c === 'U' || c === 'P'; }
       // stromy: v lese hustě, na loukách, v zahradách a parcích řídce (poloha stromu je náhodná, plocha skutečná)
       for (const { w } of vz) for (const str of [-1, 1]) for (let r = 0; r < 3; r++) {
         const h = hash(w * 13 + (str + 1) * 7 + r * 1013), o = str * (7 + h * h * 150), c = trida(Math.round(w), Math.round(o));
@@ -212,6 +245,8 @@ export function vytvorKrajinu(svet, nacti = url => fetch(url).then(r => { if (!r
       if (naCare(doplnky, vlak ? 'mz' : 'ms', p, 7)) return 'pod';     // jedeme po mostě nad cestou / tratí
       if (naCare(doplnky, vlak ? 'ms' : 'mz', p, 7)) return 'nad';     // most nad námi
       if (naCare(doplnky, vlak ? 'tz' : 'ts', p, 7) || naCare(doplnky, vlak ? 'ts' : 'tz', p, 7)) return null;
+      if (c === 'f' && naCare(doplnky, 'mf', p, 8)) return 'lavka';                   // lávka pro pěší nad námi
+      if (c === 'f' && naCare(doplnky, 'tf', p, 8)) return 'podchod';                 // podchod pod námi
       let best = null, bd = 25; for (const q of doplnky.prejezdy.kolem(p[0], p[1])) { const d = Math.hypot(q.x - p[0], q.y - p[1]); if (d < bd) { bd = d; best = q; } }
       return best ? 'prejezd' + best.t : null;                         // bez záznamu o přejezdu nic nevymýšlíme
     }

@@ -132,6 +132,8 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     J.K = krajina.trasa(J.T, J.vlak, bodNa);
     obal.hidden = false; document.body.classList.add('v-kabine');
     pokynEl.hidden = !ridit;
+    const pz = obal.querySelector('.kabina-pozn'); if (pz) pz.textContent = a.pozn || 'Jede samo podle skutečné polohy a jízdního řádu.';
+    obal.classList.toggle('volna', !!a.poloha);
     zvuky.start(J.vlak);
     cancelAnimationFrame(raf); raf = requestAnimationFrame(snimek);
   }
@@ -151,7 +153,7 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     raf = requestAnimationFrame(snimek);
     if (!J) return;
     rozmer();
-    const now = Date.now(), q = provoz.polohaSpoje ? provoz.polohaSpoje(J.v.id, now) : provoz.polohy(now).find(x => x.v.id === J.v.id);
+    const now = Date.now(), q = akce.poloha ? akce.poloha(now) : provoz.polohaSpoje ? provoz.polohaSpoje(J.v.id, now) : provoz.polohy(now).find(x => x.v.id === J.v.id);
     if (q && J.T.pts.length > 1) {
       const r = polohaNaTrase(J.T, q.x, q.y, J.i); J.i = r.i;
       // kabina jede jen dopředu: malý návrat polohy (nepřesnost promítnutí) se nepřenese, velký rozdíl se srovná
@@ -198,7 +200,7 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     const lok = ([wx, wy]) => { const dx = wx - a[0], dy = wy - a[1]; return [dx * rx + dy * ry, dx * fx + dy * fy]; };
     const proj = (x, z, y = 0) => [W / 2 + x * F / (z + z0), hor + (vyska - y) * F / (z + z0)];
     const meritko = z => F / (z + z0);
-    F_ = meritko;
+    F_ = meritko; lok_ = lok;
     // obloha, kopce, země
     const noc = POCASI.noc, snih = POCASI.druh === 'snih';
     ctx.fillStyle = noc ? '#1d2748' : POCASI.druh === 'jasno' ? '#cfe9fb' : '#dfe6ee'; ctx.fillRect(0, 0, W, hor + 2);
@@ -348,7 +350,7 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     obj.sort((p, q) => q.z - p.z);
     for (const o of obj) {
       const m = meritko(o.z), [sx, sy] = proj(o.x, o.z);
-      if (sx < -80 || sx > W + 80) continue;
+      if ((sx < -80 || sx > W + 80) && !o.siroky) continue;   // široké objekty (nástupiště, budovy, lávky) se ořezávají samy
       if (o.typ === 'proti') {
         celoVozidla(o, m, sx, sy);
       } else if (kresliObjekt(o, m, sx, sy, proj)) {
@@ -365,7 +367,6 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
         ctx.fillStyle = '#dff1ff'; ctx.fillRect(sx - w * 0.3, sy - hh * 0.7, w * 0.18, hh * 0.3); ctx.fillRect(sx + w * 0.12, sy - hh * 0.7, w * 0.18, hh * 0.3);
       } else {
         // zastávka: nástupiště / sloupek se značkou a cedulka s názvem
-        if (vlak) { ctx.fillStyle = '#bdb4a2'; const l = proj(o.x - 1, o.z, 0), r = proj(o.x + 2.5, o.z, 0); ctx.fillRect(l[0], l[1] - 0.6 * m, r[0] - l[0], 0.6 * m); }
         ctx.fillStyle = '#6b7385'; ctx.fillRect(sx - 0.07 * m, sy - 3 * m, 0.14 * m, 3 * m);
         ctx.fillStyle = vlak ? '#2f5d9e' : '#ffd84d'; ctx.strokeStyle = vlak ? '#fff' : '#2f8a4a'; ctx.lineWidth = Math.max(1, 0.12 * m);
         ctx.beginPath(); if (vlak) ctx.rect(sx - 0.6 * m, sy - 3.6 * m, 1.2 * m, 0.7 * m); else ctx.arc(sx, sy - 3.2 * m, 0.45 * m, 0, 7); ctx.fill(); ctx.stroke();
@@ -418,6 +419,11 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     }
     for (const [col, p] of cesty) { ctx.fillStyle = col; ctx.fill(p); }
     // silnice, polní cesty, potoky (a koleje u autobusu) ve skutečné poloze
+    // vlastní silnice ve městě: chodníky po obou stranách
+    if (!vlak) { const ch = new Path2D(); for (const [oa, ob] of [[1.95, 4.4], [-5.55, -8.0]]) { const A = posun(oa), Bp = posun(ob);
+        for (let i = S.length - 1; i > 0; i--) { const c = J.K.trida(Math.round(S[i][2]), 12); if (c !== 'L' && c !== 'U') continue; const q = [A[i - 1], A[i], Bp[i], Bp[i - 1]]; if (q.some(v => v[1] < 0.4)) continue;
+          const r = q.map(v => proj(v[0], v[1])); ch.moveTo(r[0][0], r[0][1]); ch.lineTo(r[1][0], r[1][1]); ch.lineTo(r[2][0], r[2][1]); ch.lineTo(r[3][0], r[3][1]); ch.closePath(); } }
+      ctx.fillStyle = snih ? '#f4f4f0' : '#d8d2c6'; ctx.fill(ch); }
     const nad = new Set(US.flatMap(u => u.krizeni.filter(k => k.typ === 'nad').map(k => k.id)));
     const pasyC = new Map();
     for (const u of US) for (const sg of u.cesty) {
@@ -427,12 +433,15 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
       let A = [x1, z1], Bq = [x2, z2];
       if (A[1] < 0.5) { const t = (0.5 - A[1]) / (Bq[1] - A[1]); A = [A[0] + (Bq[0] - A[0]) * t, 0.5]; }
       if (Bq[1] < 0.5) { const t = (0.5 - Bq[1]) / (A[1] - Bq[1]); Bq = [Bq[0] + (A[0] - Bq[0]) * t, 0.5]; }
-      const [sir, col0] = CESTA[sg.c] || CESTA.s, col = snih && sg.c !== 'w' ? '#e4e2dc' : col0;
+      const [sir0, col0] = CESTA[sg.c] || CESTA.s, col = snih && sg.c !== 'w' ? '#e4e2dc' : col0;
+      for (const [sir, cc] of sg.mesto ? [[sir0 + 4.4, snih ? '#f4f4f0' : '#d8d2c6'], [sir0, col]] : [[sir0, col]]) {
       const dx = Bq[0] - A[0], dz = Bq[1] - A[1], l = Math.hypot(dx, dz) || 1, nx = -dz / l * sir / 2, nz = dx / l * sir / 2;
-      let p = pasyC.get(col); if (!p) pasyC.set(col, p = new Path2D());
+      let p = pasyC.get(cc); if (!p) pasyC.set(cc, p = new Path2D());
       const q1 = proj(A[0] + nx, A[1] + nz), q2 = proj(Bq[0] + nx, Bq[1] + nz), q3 = proj(Bq[0] - nx, Bq[1] - nz), q4 = proj(A[0] - nx, A[1] - nz);
       p.moveTo(q1[0], q1[1]); p.lineTo(q2[0], q2[1]); p.lineTo(q3[0], q3[1]); p.lineTo(q4[0], q4[1]); p.closePath();
+      }
     }
+    { const cp = pasyC.get(snih ? '#f4f4f0' : '#d8d2c6'); if (cp) { ctx.fillStyle = snih ? '#f4f4f0' : '#d8d2c6'; ctx.fill(cp); pasyC.delete(snih ? '#f4f4f0' : '#d8d2c6'); } }
     for (const c of ['w', 'f', 's', 'r', 'R', 'T', 'M']) { const [, col0] = CESTA[c]; const col = snih && c !== 'w' ? '#e4e2dc' : col0; const p = pasyC.get(col); if (p) { ctx.fillStyle = col; ctx.fill(p); pasyC.delete(col); } }
   }
   // přejezd: pryžové panely mezi kolejnicemi (vlak) / koleje přes silnici (autobus)
@@ -454,23 +463,35 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
       }
     }
   }
-  let F_ = () => 1;
+  let F_ = () => 1, lok_ = q => q;
   // budovy, stromy, přejezdy, mosty nad tratí a vjezdy do tunelů jako objekty seřazené podle vzdálenosti
   function skutecneObjekty(obj, US, s, lok, naCeste, vlak) {
     const vlakBlizko = p => (J.okoli || []).some(q => q.v.druh === 'vlak' && Math.hypot(q.x - p[0], q.y - p[1]) < 700);
     for (const u of US) {
       for (const b of u.budovy) {
-        const [x, z] = lok([b.x, b.y]); if (z < 1 || z > 1000 || naCeste(x, z, vlak ? 6 : 7)) continue;
-        const sir = Math.max(5, Math.min(30, Math.sqrt(b.plocha) * 1.1)), hala = b.plocha > 700;
-        const h0 = (b.x * 7.31 + b.y * 3.17) % 1, hh = hala ? 7 : 4 + Math.abs(h0) * 6;
-        obj.push({ typ: hala ? 'hala' : 'budova', x, z, sir, vys: hh, h: Math.abs(h0) });
+        const [x, z] = lok([b.x, b.y]); if (z < -30 || z > 800 || b.plocha < 12) continue;
+        // malé a vzdálené domy stranou (za první řadou ulice je stejně nevidět) se nekreslí
+        if (z > 0 && Math.sqrt(b.plocha) * F_(z) < 2.5) continue;
+        if (z > 200 && Math.abs(x) > 60 + z * 0.12) continue;
+        const pts = b.pts.map(lok); if (pts.every(q => q[1] < 0.8)) continue;
+        obj.push({ typ: 'budova3d', x, z, siroky: true, pts, b });
       }
       for (const t of u.stromy) {
         const [x, z] = lok([t.x, t.y]); if (z < 1 || z > 800 || (z > 350 && t.h > 0.4) || naCeste(x, z, vlak ? 5 : 6)) continue;
         obj.push({ typ: t.jehl ? 'smrk' : 'strom', x, z, h: t.h });
       }
+      // nástupiště podél skutečné koleje s lampami, cedulemi s názvem a číslem
+      for (const n of u.nastupiste) if (n.w1 > s - 5 && n.w0 < s + 900) pridejNastupiste(obj, n, s, lok);
+      // zastávka bez nástupiště v datech: obecné nástupiště vpravo (100 m)
+      if (vlak && u.znamo) for (const zz of J.T.zs) if (zz.s > s - 60 && zz.s < s + 900 && J.K.useky(zz.s, zz.s)[0] === u && !US.some(q => q.nastupiste.some(n => zz.s >= n.w0 - 40 && zz.s <= n.w1 + 40))) pridejNastupiste(obj, { w0: zz.s - 50, w1: zz.s + 50, o1: 2.1, o2: 5.0, ref: '' }, s, lok);
+      for (const g of u.navestidla) if (g.w > s + 2 && g.w < s + 900) { const [x, z] = lok(J.K.vedle(g.w, g.o)); if (z > 1) obj.push({ typ: 'navestidlo', x, z, w: g.w }); }
+      for (const p of u.pristresky) if (p.w > s - 5 && p.w < s + 600) pridejPristresek(obj, p.w, p.o, lok);
+      for (const b of u.busZast) if (b.w > s + 1 && b.w < s + 600) { const o = b.o > 0 ? Math.max(b.o, 3) : Math.min(b.o, -6.6); const [x, z] = lok(J.K.vedle(b.w, o)); if (z > 1) obj.push({ typ: 'oznacnik', x, z }); if (b.f.includes('s')) pridejPristresek(obj, b.w + 3, o + Math.sign(o) * 1.6, lok, 2.4); }
+      if (!vlak) for (let w = Math.ceil(s / 30) * 30; w < s + 400; w += 30) { const c = J.K.trida(w, 9); if (c === 'L' || c === 'U') { const [x, z] = lok(J.K.vedle(w, 4.4)); if (z > 1) obj.push({ typ: 'lampa', x, z }); } }
       for (const k of u.krizeni) {
         if (!k.typ || k.w < s - 10 || k.w > s + 1000) continue;
+        if (k.typ === 'lavka') { const body = []; for (let t = -14; t <= 14; t += 4) body.push(lok([k.p[0] + k.d[0] * t, k.p[1] + k.d[1] * t])); const z = lok(k.p)[1]; if (z > 2 && body.every(q => q[1] > 0.5)) obj.push({ typ: 'lavka', x: lok(k.p)[0], z, siroky: true, body }); continue; }
+        if (k.typ === 'podchod') { const n = u.nastupiste.find(q => k.w >= q.w0 && k.w <= q.w1); if (n) { const [x, z] = lok(J.K.vedle(k.w, (n.o1 + n.o2) / 2)); if (z > 1) obj.push({ typ: 'podchod', x, z, w: k.w, o: (n.o1 + n.o2) / 2 }); } continue; }
         if (k.typ.startsWith('prejezd')) {
           const t = k.typ.slice(7), sv = t === 'Z' || t === 'S', zav = t === 'Z';   // neznámé zabezpečení: jen výstražný kříž (ten má každý přejezd)
           if (vlak) {
@@ -489,14 +510,125 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
           }
         } else if (k.typ === 'nad') {
           const body = []; for (let t = -45; t <= 45; t += 9) body.push(lok([k.p[0] + k.d[0] * t, k.p[1] + k.d[1] * t]));
-          const z = lok(k.p)[1]; if (z > 2 && body.every(q => q[1] > 0.5)) obj.push({ typ: 'nadjezd', x: lok(k.p)[0], z, body, pilire: [lok([k.p[0] + k.d[0] * 7, k.p[1] + k.d[1] * 7]), lok([k.p[0] - k.d[0] * 7, k.p[1] - k.d[1] * 7])] });
+          const z = lok(k.p)[1]; if (z > 2 && body.every(q => q[1] > 0.5)) obj.push({ typ: 'nadjezd', x: lok(k.p)[0], z, siroky: true, body, pilire: [lok([k.p[0] + k.d[0] * 7, k.p[1] + k.d[1] * 7]), lok([k.p[0] - k.d[0] * 7, k.p[1] - k.d[1] * 7])] });
         }
       }
     }
     for (const [t0] of J.tunely) if (t0 > s + 2 && t0 < s + 1400) { const [x, z] = lok(bodNa(J.T, t0)); if (z > 2) obj.push({ typ: 'portal', x, z }); }
   }
+  function pridejNastupiste(obj, n, s, lok) {
+    const om = (n.o1 + n.o2) / 2, w0 = Math.max(n.w0, s + 0.6), w1 = Math.min(n.w1, s + 900); if (w1 <= w0) return;
+    const z = lok(J.K.vedle(w1, om))[1];
+    obj.push({ typ: 'nastupiste3d', z, x: 0, siroky: true, n, w0, w1 });
+    for (let w = Math.ceil(n.w0 / 25) * 25 + 10; w < n.w1; w += 25) if (w > s + 1 && w < s + 600) { const [x, zz] = lok(J.K.vedle(w, om)); if (zz > 1) obj.push({ typ: 'lampa', x, z: zz, y0: 0.55 }); }
+    const nazev = jmeno((J.T.zs.reduce((a, q) => !a || Math.abs(q.s - (n.w0 + n.w1) / 2) < Math.abs(a.s - (n.w0 + n.w1) / 2) ? q : a, null) || {}).n || '');
+    for (const w of [n.w0 + 10, n.w1 - 10]) if (w > s + 1 && w < s + 500 && n.w1 - n.w0 > 30) { const [x, zz] = lok(J.K.vedle(w, n.o2 - Math.sign(om) * 0.7)); if (zz > 1) obj.push({ typ: 'cedule', x, z: zz, text: nazev, ref: n.ref }); }
+  }
+  function pridejPristresek(obj, w, o, lok, delka = 6) {
+    const c = [J.K.vedle(w - delka / 2, o - 1), J.K.vedle(w + delka / 2, o - 1), J.K.vedle(w + delka / 2, o + 1), J.K.vedle(w - delka / 2, o + 1)].map(lok);
+    if (c.some(q => q[1] < 0.8)) return;
+    obj.push({ typ: 'pristresek', z: Math.max(...c.map(q => q[1])), x: c[0][0], siroky: true, c });
+  }
+  // budova ze skutečného půdorysu: stěny přivrácené ke kameře, okna po patrech, střecha podle druhu
+  const FASADY = ['#f0d9a8', '#f2e6c9', '#e9b48f', '#fff1d6', '#dfe4d6', '#e8d2b0', '#f3d1c4'];
+  function kresliBudovu(o, proj, meritko) {
+    if (Math.sqrt(o.b.plocha) * meritko(Math.max(1, o.z)) < 2.5) return;   // menší než pár pixelů
+    const b = o.b, info = b.info || '', druh = info[0] || '', lv = parseInt(info.slice(1), 10), str0 = info.replace(/^[a-z]\d*/, '');
+    const h0 = Math.abs((b.x * 7.31 + b.y * 3.17) % 1);
+    const hala = druh === 'h' || (!druh && b.plocha > 1500), garaz = druh === 'g' || (b.plocha < 40 && !druh);
+    const patra = lv || (druh === 'p' ? 5 : druh === 'k' ? 4 : druh === 'n' ? 2 : hala ? 0 : garaz ? 1 : b.plocha > 600 ? 3 : b.plocha > 250 ? 2 : 1 + (h0 > 0.6 ? 1 : 0));
+    const h = hala ? 7 + h0 * 3 : garaz ? 2.6 : patra * 3 + 0.6;
+    const plocha = str0 === 'f' || hala || garaz || (druh === 'p' && patra >= 5 && !str0), sv = POCASI.druh === 'snih';
+    const fasada = druh === 'n' ? '#e8c98f' : druh === 'k' ? '#efe3c8' : hala ? '#d5d1c8' : garaz ? '#cfc8bc' : FASADY[Math.floor(h0 * 70) % FASADY.length];
+    const krytina = sv ? '#eef2f4' : plocha ? '#9a958c' : druh === 'k' ? '#3f6b5a' : h0 < 0.18 ? '#6f6258' : '#b5582f';
+    const pts = o.pts, n = pts.length; let A = 0; for (let j = 0; j < n; j++) { const a = pts[j], c = pts[(j + 1) % n]; A += a[0] * c[1] - c[0] * a[1]; }
+    const ccw = A > 0, cx = pts.reduce((a, q) => a + q[0], 0) / n, cz = pts.reduce((a, q) => a + q[1], 0) / n;
+    const svetlo = k => 0.78 + 0.22 * k, odstin = (hex, k) => { const v = parseInt(hex.slice(1), 16); return `rgb(${Math.min(255, Math.round(((v >> 16) & 255) * k))},${Math.min(255, Math.round(((v >> 8) & 255) * k))},${Math.min(255, Math.round((v & 255) * k))})`; };
+    const Z0 = 0.8, orez = (a, c) => { if (a[1] >= Z0) return a; const t = (Z0 - a[1]) / (c[1] - a[1]); return [a[0] + (c[0] - a[0]) * t, Z0]; };
+    const steny = [];
+    for (let j = 0; j < n; j++) { const a = pts[j], c = pts[(j + 1) % n]; if (a[1] < Z0 && c[1] < Z0) continue; let nx = c[1] - a[1], nz = -(c[0] - a[0]); if (!ccw) { nx = -nx; nz = -nz; }
+      if (nx * ((a[0] + c[0]) / 2) + nz * ((a[1] + c[1]) / 2 + 2.6) >= 0) continue; steny.push({ a: orez(a, c), c: orez(c, a), k: svetlo(-nx / (Math.hypot(nx, nz) || 1)), mz: (a[1] + c[1]) / 2 }); }
+    steny.sort((p, q) => q.mz - p.mz);
+    ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(107,79,58,.55)';
+    for (const w of steny) {
+      const p1 = proj(w.a[0], w.a[1], 0), p2 = proj(w.c[0], w.c[1], 0), p3 = proj(w.c[0], w.c[1], h), p4 = proj(w.a[0], w.a[1], h);
+      ctx.fillStyle = odstin(fasada, w.k); ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.lineTo(p3[0], p3[1]); ctx.lineTo(p4[0], p4[1]); ctx.closePath(); ctx.fill(); if (w.mz < 250) ctx.stroke();
+      const L = Math.hypot(w.c[0] - w.a[0], w.c[1] - w.a[1]), ok = Math.floor(L / 3.2), mm = meritko(Math.min(w.a[1], w.c[1]));
+      if (!hala && !garaz && mm > 1.8 && ok > 0) {   // okna jen u bližších domů, všechna okna stěny jednou výplní
+        const okna = new Path2D();
+        for (let pp = 0; pp < patra; pp++) for (let k = 0; k < ok; k++) { const t0 = (k + 0.3) / ok, t1 = (k + 0.65) / ok, y0 = pp * 3 + 1, y1 = y0 + 1.4;
+          const P = (t, y) => proj(w.a[0] + (w.c[0] - w.a[0]) * t, w.a[1] + (w.c[1] - w.a[1]) * t, y), c1 = P(t0, y0), c2 = P(t1, y0), c3 = P(t1, y1), c4 = P(t0, y1);
+          okna.moveTo(c1[0], c1[1]); okna.lineTo(c2[0], c2[1]); okna.lineTo(c3[0], c3[1]); okna.lineTo(c4[0], c4[1]); okna.closePath(); }
+        ctx.fillStyle = POCASI.noc ? '#ffe98a' : druh === 'n' ? '#8fb6d8' : '#cfe6f5'; ctx.fill(okna); }
+    }
+    // střecha: plochá, nebo valbová/sedlová (stažená ke středu)
+    const daleko = meritko(cz) < 1.2;   // vzdálené domy: střecha jen jednou plochou
+    const vys = plocha ? 0.4 : Math.min(5, 1.5 + Math.sqrt(b.plocha) * 0.18), ins = plocha || daleko ? 0.97 : 0.42;
+    const hr = pts.map(q => [cx + (q[0] - cx) * (1 - ins), cz + (q[1] - cz) * (1 - ins)]);
+    if (pts.every(q => q[1] > Z0) && hr.every(q => q[1] > Z0)) {
+      if (!daleko) for (let j = 0; j < n; j++) { const a = pts[j], c = pts[(j + 1) % n], d = hr[(j + 1) % n], e = hr[j]; let nx = c[1] - a[1]; if (!ccw) nx = -nx;
+        ctx.fillStyle = odstin(krytina, svetlo(-nx / (Math.hypot(c[0] - a[0], c[1] - a[1]) || 1))); ctx.beginPath();
+        [proj(a[0], a[1], h), proj(c[0], c[1], h), proj(d[0], d[1], h + vys), proj(e[0], e[1], h + vys)].forEach((r, i) => i ? ctx.lineTo(r[0], r[1]) : ctx.moveTo(r[0], r[1])); ctx.closePath(); ctx.fill(); }
+      ctx.fillStyle = odstin(krytina, daleko ? 0.85 : 0.92); ctx.beginPath(); hr.forEach((q, i) => { const r = proj(q[0], q[1], h + vys); i ? ctx.lineTo(r[0], r[1]) : ctx.moveTo(r[0], r[1]); }); ctx.closePath(); ctx.fill();
+    }
+    if (druh === 'k' && cz > 4) {   // věž kostela
+      const t = pts.reduce((a, q) => q[1] < a[1] ? q : a, pts[0]), m = meritko(t[1]), b0 = proj(t[0] - 2.4, t[1], 0), b1 = proj(t[0] + 2.4, t[1], 0), t1 = proj(t[0] + 2.4, t[1], h + 16), t0 = proj(t[0] - 2.4, t[1], h + 16), sp = proj(t[0], t[1], h + 28);
+      ctx.fillStyle = '#efe3c8'; ctx.strokeStyle = '#6b4f3a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(b0[0], b0[1]); ctx.lineTo(b1[0], b1[1]); ctx.lineTo(t1[0], t1[1]); ctx.lineTo(t0[0], t0[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = sv ? '#eef2f4' : '#3f6b5a'; ctx.beginPath(); ctx.moveTo(t0[0], t0[1]); ctx.lineTo(t1[0], t1[1]); ctx.lineTo(sp[0], sp[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+      const hd = proj(t[0], t[1], h + 12); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(hd[0], hd[1], Math.max(1, 1.1 * m), 0, 7); ctx.fill(); ctx.stroke();
+    }
+    if (druh === 'n' && cz > 3) {   // nádražní budova: modrá tabule s názvem stanice
+      const zast = J.T.zs.reduce((a, q) => { const d = Math.hypot(bodNa(J.T, q.s)[0] - b.x, bodNa(J.T, q.s)[1] - b.y); return !a || d < a.d ? { d, n: q.n } : a; }, null);
+      if (zast && zast.d < 300) { const r = proj(cx, Math.min(...pts.map(q => q[1]).filter(v => v > Z0)), h + 0.3), m = meritko(cz), fs = Math.max(9, Math.min(15, m * 1.2)); ctx.font = `800 ${fs}px Nunito, system-ui`;
+        const tx = jmeno(zast.n), tw = ctx.measureText(tx).width + 12; ctx.fillStyle = '#2f5d9e'; ctx.fillRect(r[0] - tw / 2, r[1] - fs - 6, tw, fs + 6); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tx, r[0], r[1] - fs / 2 - 3); }
+    }
+  }
   function kresliObjekt(o, m, sx, sy, proj) {
     const t = o.typ;
+    if (t === 'budova3d') { kresliBudovu(o, proj, F_); return true; }
+    if (t === 'nastupiste3d') {
+      const n = o.n, om = (n.o1 + n.o2) / 2, sm = Math.sign(om), pod = [];
+      const pas = (oa, ob, y, col) => { const A = [], B = []; for (let w = o.w0; w <= o.w1; w += Math.max(2, (w - J.s) / 12)) { const a = lok_(J.K.vedle(w, oa)), b = lok_(J.K.vedle(w, ob)); if (a[1] < 0.8 || b[1] < 0.8) continue; A.push(proj(a[0], a[1], y)); B.push(proj(b[0], b[1], y)); }
+        if (A.length < 2) return; ctx.fillStyle = col; ctx.beginPath(); A.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); for (let i = B.length - 1; i >= 0; i--) ctx.lineTo(B[i][0], B[i][1]); ctx.closePath(); ctx.fill(); };
+      void pod; const snih = POCASI.druh === 'snih';
+      // svislá hrana u koleje, plocha nástupiště, bílá hrana a žlutý hmatový pás
+      const A = [], B = []; for (let w = o.w0; w <= o.w1; w += Math.max(2, (w - J.s) / 12)) { const a = lok_(J.K.vedle(w, n.o1)); if (a[1] < 0.8) continue; A.push(proj(a[0], a[1], 0)); B.push(proj(a[0], a[1], 0.55)); }
+      if (A.length > 1) { ctx.fillStyle = '#9b958a'; ctx.beginPath(); A.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); for (let i = B.length - 1; i >= 0; i--) ctx.lineTo(B[i][0], B[i][1]); ctx.closePath(); ctx.fill(); }
+      pas(n.o1, n.o2, 0.55, snih ? '#eceeee' : '#b9b3a8'); pas(n.o1, n.o1 + sm * 0.25, 0.56, '#fffbf0'); pas(n.o1 + sm * 0.8, n.o1 + sm * 1.2, 0.56, '#f2c94c');
+      return true;
+    }
+    if (t === 'lampa') { const y0 = o.y0 || 0, a = proj(o.x, o.z, y0), b = proj(o.x, o.z, y0 + 6); ctx.strokeStyle = '#59606f'; ctx.lineWidth = Math.max(1, 0.12 * m); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(b[0] + 0.8 * m, b[1] - 0.2 * m); ctx.stroke();
+      ctx.fillStyle = POCASI.noc ? '#fff3a0' : '#fff6c8'; ctx.beginPath(); ctx.arc(b[0] + 0.9 * m, b[1], Math.max(1, 0.25 * m), 0, 7); ctx.fill();
+      if (POCASI.noc) { ctx.fillStyle = 'rgba(255,240,170,.25)'; ctx.beginPath(); ctx.arc(b[0] + 0.9 * m, b[1], Math.max(3, 1.6 * m), 0, 7); ctx.fill(); } return true; }
+    if (t === 'cedule') {   // modrá tabule s názvem stanice (a číslem nástupiště)
+      const a = proj(o.x, o.z, 0.55), tt = proj(o.x, o.z, 3.0), w = 3.2 * m; ctx.strokeStyle = '#59606f'; ctx.lineWidth = Math.max(1, 0.12 * m);
+      ctx.beginPath(); ctx.moveTo(a[0] - w * 0.35, a[1]); ctx.lineTo(a[0] - w * 0.35, tt[1]); ctx.moveTo(a[0] + w * 0.35, a[1]); ctx.lineTo(a[0] + w * 0.35, tt[1]); ctx.stroke();
+      ctx.fillStyle = '#2f5d9e'; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, 0.08 * m); ctx.fillRect(tt[0] - w / 2, tt[1] - 0.8 * m, w, 0.8 * m); ctx.strokeRect(tt[0] - w / 2, tt[1] - 0.8 * m, w, 0.8 * m);
+      if (m > 4) { ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.max(7, 0.36 * m)}px Nunito, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.text + (o.ref ? '  · ' + o.ref : ''), tt[0], tt[1] - 0.4 * m); }
+      return true; }
+    if (t === 'pristresek') { const c = o.c.map(q => proj(q[0], q[1], 0)), r = o.c.map(q => proj(q[0], q[1], 2.7));
+      ctx.strokeStyle = '#4f5866'; ctx.lineWidth = Math.max(1, 0.15 * F_(o.c[0][1])); for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(c[i][0], c[i][1]); ctx.lineTo(r[i][0], r[i][1]); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(190,220,240,.45)'; ctx.beginPath(); [c[2], c[3], r[3], r[2]].forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = POCASI.druh === 'snih' ? '#eef2f4' : '#7e95ad'; ctx.beginPath(); r.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill(); ctx.stroke();
+      const l1 = proj((o.c[2][0] + o.c[3][0]) / 2 * 0.6 + (o.c[0][0] + o.c[1][0]) / 2 * 0.4, (o.c[2][1] + o.c[3][1]) / 2 * 0.6 + (o.c[0][1] + o.c[1][1]) / 2 * 0.4, 0.5); ctx.fillStyle = '#8a6f52'; ctx.fillRect(l1[0] - 1.2 * F_(o.z), l1[1] - 0.15 * F_(o.z), 2.4 * F_(o.z), Math.max(1, 0.25 * F_(o.z)));
+      return true; }
+    if (t === 'oznacnik') { ctx.fillStyle = '#6b7385'; ctx.fillRect(sx - 0.07 * m, sy - 3 * m, 0.14 * m, 3 * m); ctx.fillStyle = '#ffd84d'; ctx.strokeStyle = '#2f8a4a'; ctx.lineWidth = Math.max(1, 0.12 * m); ctx.beginPath(); ctx.arc(sx, sy - 3.2 * m, 0.45 * m, 0, 7); ctx.fill(); ctx.stroke(); return true; }
+    if (t === 'navestidlo') {   // hlavní návěstidlo: zelená Volno, před zastávkou žlutá Výstraha
+      const zast = J.T.zs.find(q => q.s > o.w - 5 && q.s < o.w + 1500), zluta = !!zast;
+      ctx.strokeStyle = '#59606f'; ctx.lineWidth = Math.max(1.2, 0.2 * m); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy - 5.6 * m); ctx.stroke();
+      ctx.fillStyle = '#2b2b2b'; ctx.beginPath(); ctx.roundRect(sx - 0.55 * m, sy - 8.4 * m, 1.1 * m, 2.8 * m, 0.4 * m); ctx.fill();
+      for (const [k, on, col] of [[0, zluta, '#ffd84d'], [1, !zluta, '#4aff6a'], [2, false, '#ff5a4a']]) { ctx.fillStyle = on ? col : '#3a3a3a'; ctx.beginPath(); ctx.arc(sx, sy - (7.9 - k * 0.9) * m, Math.max(1, 0.3 * m), 0, 7); ctx.fill(); }
+      ctx.fillStyle = '#fff'; ctx.fillRect(sx - 0.6 * m, sy - 5.2 * m, 1.2 * m, 0.9 * m); ctx.strokeStyle = '#c0392b'; ctx.lineWidth = Math.max(1, 0.16 * m); for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(sx - 0.6 * m, sy - (4.4 + k * 0.3) * m); ctx.lineTo(sx + 0.6 * m, sy - (4.7 + k * 0.3) * m); ctx.stroke(); }
+      return true; }
+    if (t === 'lavka') { const hor = o.body.map(q => proj(q[0], q[1], 7.2)), dol = o.body.map(q => proj(q[0], q[1], 6.4)), zab = o.body.map(q => proj(q[0], q[1], 8.3));
+      ctx.fillStyle = '#8fa3b5'; ctx.strokeStyle = '#4f5866'; ctx.lineWidth = 1; ctx.beginPath(); hor.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); for (let i = dol.length - 1; i >= 0; i--) ctx.lineTo(dol[i][0], dol[i][1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); zab.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); for (let i = 0; i < zab.length; i++) { ctx.beginPath(); ctx.moveTo(hor[i][0], hor[i][1]); ctx.lineTo(zab[i][0], zab[i][1]); ctx.stroke(); }
+      return true; }
+    if (t === 'podchod') { const c = [J.K.vedle(o.w - 4, o.o - 1.1), J.K.vedle(o.w + 4, o.o - 1.1), J.K.vedle(o.w + 4, o.o + 1.1), J.K.vedle(o.w - 4, o.o + 1.1)].map(lok_); if (c.some(q => q[1] < 0.8)) return true;
+      ctx.fillStyle = '#5c564f'; ctx.beginPath(); c.forEach((q, i) => { const r = proj(q[0], q[1], 0.56); i ? ctx.lineTo(r[0], r[1]) : ctx.moveTo(r[0], r[1]); }); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#3d6e9e'; ctx.lineWidth = Math.max(1, 0.12 * m); for (const [i, j] of [[0, 1], [3, 2]]) { const a = proj(c[i][0], c[i][1], 1.6), b = proj(c[j][0], c[j][1], 1.6); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+      const tb = proj(o.x, o.z, 2.5); ctx.fillStyle = '#2f5d9e'; ctx.fillRect(tb[0] - 0.9 * m, tb[1] - 0.5 * m, 1.8 * m, 0.5 * m); if (m > 3) { ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.max(7, 0.3 * m)}px Nunito, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⇩ k vlakům', tb[0], tb[1] - 0.25 * m); }
+      return true; }
     if (t === 'budova' || t === 'hala') {
       const w = o.sir * m, hh = o.vys * m;
       ctx.lineWidth = Math.max(0.5, m * 0.1); ctx.strokeStyle = '#6b4f3a';
@@ -592,7 +724,7 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
       const blik = svetla && (vlak || (J.okoli || []).some(q => q.v.druh === 'vlak' && Math.hypot(q.x - k.p[0], q.y - k.p[1]) < 700));
       prejezd = { d, blik, id: k.id + ':' + Math.round(k.w) };
     }
-    zvuky.aktualizuj({ v: J.rychl || 0, most, tunel: vTunelu, prejezd, krok: J.q && J.q.stoji && J.pokyn ? J.pokyn.krok : -1, stoji: !!(J.q && J.q.stoji) });
+    zvuky.aktualizuj({ v: J.rychl || 0, most, tunel: vTunelu, prejezd, krok: !akce.poloha && J.q && J.q.stoji && J.pokyn ? J.pokyn.krok : -1, stoji: !!(J.q && J.q.stoji) });
   }
   // bublina: přejezd nebo tunel před námi
   function upozorneni(US, s, hor, vlak) {
@@ -684,8 +816,8 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     const zp = J.q && J.q.usek ? J.q.usek.zp : null;
     ctx.fillStyle = '#2b2b2b'; const lw = Math.min(200, W * 0.5); ctx.beginPath(); ctx.roundRect(W / 2 - lw / 2, H - 26, lw, 20, 5); ctx.fill();
     ctx.fillStyle = zp >= 1 ? '#ff9a7a' : '#ffd84d'; ctx.font = '800 12px Nunito, system-ui';
-    ctx.fillText(`${J.v.linka} · ${zp >= 1 ? `zpoždění +${zp} min` : zp === 0 ? 'jede včas' : 'podle jízdního řádu'}`, W / 2, H - 16);
+    ctx.fillText(akce.poloha ? 'Volná jízda · řídíš sám' : `${J.v.linka} · ${zp >= 1 ? `zpoždění +${zp} min` : zp === 0 ? 'jede včas' : 'podle jízdního řádu'}`, W / 2, H - 16);
   }
 
-  return { start, stop, stav, bezi: () => !!J };
+  return { start, stop, stav, bezi: () => !!J, dvere: otevrit => zvuky.dvere && zvuky.dvere(otevrit) };
 }

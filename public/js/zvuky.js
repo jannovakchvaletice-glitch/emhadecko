@@ -76,6 +76,7 @@ export function vytvorZvuky() {
     },
     stop() { bezi = false; if (A) { plynule(hlavni.gain, 0, 0.15); setTimeout(() => { if (!bezi && A) A.suspend().catch(() => {}); }, 600); } },
     zapnuto: () => zapnuto,
+    dvere(otevrit) { if (bezi && zapnuto && A && A.state === 'running') dvere(otevrit); },
     prepni() {
       zapnuto = !zapnuto; nastavZvuky(zapnuto);
       if (zapnuto && bezi && init()) { A.resume().catch(() => {}); plynule(hlavni.gain, 0.9, 0.3); }
