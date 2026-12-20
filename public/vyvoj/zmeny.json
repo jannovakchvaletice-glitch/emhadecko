@@ -4,9 +4,10 @@
       "verze": "1.17",
       "datum": "2026-12-20",
       "zmeny": [
-        "Nová hra „Jezdi sám“ (záložka Hrát): řídíš autobus po skutečných silnicích nebo vlak po skutečných kolejích – plyn, brzda a šipky na křižovatkách a výhybkách, na mapě i z kabiny. Na skutečných zastávkách nabíráš cestující a vezeš je do jejich cíle, za každého dovezeného je hvězdička.",
         "Kabina: domy ze skutečných půdorysů (podlaží a druh budovy z OpenStreetMap, kde jsou uvedené), kostely s věží, nádražní budova s názvem stanice.",
-        "Kabina: nástupiště podle skutečnosti (poloha, délka a číslo) s hranou, hmatovým pásem, lampami a cedulemi, přístřešky, podchody, lávky přes trať a hlavní návěstidla; u autobusu zastávky s přístřeškem, chodníky a lampy ve městě."
+        "Kabina: nástupiště podle skutečnosti (poloha, délka a číslo) s hranou, hmatovým pásem, lampami a cedulemi, přístřešky, podchody, lávky přes trať a hlavní návěstidla; u autobusu zastávky s přístřeškem, chodníky a lampy ve městě.",
+        "Nádraží podle skutečnosti: v kabině jsou vidět všechny koleje stanice a všechna nástupiště v okolí (např. Kolín), ne jen naše kolej.",
+        "Konečná: vlak či autobus v cílové stanici zastaví u nástupiště, je vidět celé nádraží a nabídne se „Vystoupit“ nebo „Zpět na mapu“."
       ]
     },
     {

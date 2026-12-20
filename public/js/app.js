@@ -45,7 +45,7 @@ $('zavrit').onclick = () => { if (zalozka === 'mapa') { mapa.vybrano = null; map
 
 const venku = vytvorVenku({ mapa, svet, ui });
 let volna = null;   // volná jízda (založí se níž, až je kabina)
-const hra = vytvorHru({ mapa, svet, ui, venku, onVolna: druh => volna && volna.start(druh) });
+const hra = vytvorHru({ mapa, svet, ui, venku });   // hra „Jezdi sám“ (volna.js) je zatím odložená – bez vstupu v záložce Hrát
 
 function prepni(z) {
   if (jizda) konecJizdy();

@@ -221,3 +221,10 @@ body.v-kabine #gps-zprava{display:none}
 #kabina.volna .kabina-ovl{display:flex}
 .volna-start{display:flex;gap:var(--m2);margin:var(--m2) 0 var(--m4)}
 .volna-start button{flex:1;min-height:56px;font-size:17px}
+#kabina .kabina-konec{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:min(88vw,360px);background:var(--karta);border:3px solid var(--hneda);border-radius:18px;padding:var(--m4);text-align:center;box-shadow:var(--stin);z-index:2}
+#kabina .kabina-konec[hidden]{display:none}
+#kabina .kk-nadpis{display:block;font-size:20px;margin-bottom:var(--m2)}
+#kabina .kk-text{margin:0 0 var(--m3);font-size:15px}
+#kabina .kk-tl{display:flex;gap:var(--m2)}
+#kabina .kk-tl button{flex:1;min-height:48px;border:2px solid var(--hneda);border-radius:var(--r);background:var(--karta);font:800 15px Nunito,system-ui;color:var(--ink)}
+#kabina .kk-tl button.hlavni{background:var(--acc);color:#fff}

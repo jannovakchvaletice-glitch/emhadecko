@@ -120,12 +120,14 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     obal.innerHTML = `<canvas aria-label="Pohled z kabiny"></canvas>
       <div class="kabina-horni"><div class="kabina-pokyn" hidden></div>
         <div class="kabina-radek"><div class="kabina-dalsi"></div><div class="kabina-ovl"><button data-k="zvuk" aria-label="Zvuky zapnout nebo vypnout">${zvuky.zapnuto() ? '🔊' : '🔇'}</button><button data-k="mapa" aria-label="Zpět na mapu">🗺️</button><button data-k="konec">Vystoupit</button></div></div>
-        <p class="kabina-pozn">Jede samo podle skutečné polohy a jízdního řádu.</p></div>`;
+        <p class="kabina-pozn">Jede samo podle skutečné polohy a jízdního řádu.</p></div>
+      <div class="kabina-konec" hidden><b class="kk-nadpis"></b><p class="kk-text"></p><div class="kk-tl"><button data-k="mapa">🗺️ Zpět na mapu</button><button data-k="konec" class="hlavni">Vystoupit</button></div></div>`;
     document.body.appendChild(obal);
     cv = obal.querySelector('canvas'); ctx = cv.getContext('2d'); pokynEl = obal.querySelector('.kabina-pokyn'); dalsiEl = obal.querySelector('.kabina-dalsi');
     obal.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; if (b.dataset.k === 'zvuk') { b.textContent = zvuky.prepni() ? '🔊' : '🔇'; if (J && zvuky.zapnuto()) zvuky.start(J.vlak); } if (b.dataset.k === 'mapa' && akce.mapa) akce.mapa(); if (b.dataset.k === 'konec' && akce.konec) akce.konec(); });
   }
   function start(v, t, ridit, a = {}) {
+    if (obal) { const kk = obal.querySelector('.kabina-konec'); if (kk) kk.hidden = true; }
     akce = a;
     if (!obal) vytvor();
     J = { v, T: pripravTrasu(t, svet.proj), vlak: v.druh === 'vlak', ridit, s: null, i: -1, rychl: 0, sPosl: null, tPosl: 0, smer: null, pokyn: null, t };
@@ -164,6 +166,12 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
       J.q = q;
     }
     if (J.s == null) { kresliPrazdno(); return; }
+    // konečná: spoj dojel do cílové stanice (stojí u konce trasy, nebo už jeho poloha není) → nabídnout vystoupení
+    const konecna = J.T.zs[J.T.zs.length - 1], dojel = J.s >= J.T.delka - 120 && (!q || q.stoji || J.rychl < 0.5) && konecna && konecna.s >= J.T.delka - 200;
+    if (dojel !== !!J.dojel) {
+      J.dojel = dojel; const kk = obal.querySelector('.kabina-konec'); kk.hidden = !dojel;
+      if (dojel) { kk.querySelector('.kk-nadpis').textContent = '🏁 Konečná: ' + jmeno(konecna.n); kk.querySelector('.kk-text').textContent = (J.vlak ? 'Vlak' : 'Autobus') + ' dojel do cílové zastávky. Děkujeme za jízdu – můžeš vystoupit.'; }
+    }
     const p = pokynRidice({ vlak: J.vlak, s: J.s, stoji: !!(J.q && J.q.stoji), prij: J.q && J.q.usek && J.q.usek.prij, odj: J.q && J.q.dalsi && J.q.dalsi.odj, zs: J.T.zs, delka: J.T.delka, now, rychl: J.rychl });
     if (!J.pokyn || J.pokyn.text !== p.text || J.pokyn.detail !== p.detail) {
       const novaFaze = !J.pokyn || J.pokyn.faze !== p.faze; J.pokyn = p;
@@ -182,7 +190,8 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
   }
 
   function kresli() {
-    const T = J.T, s = J.s, vlak = J.vlak;
+    // u konce trasy (konečná) zůstane kamera kus před ním, aby byl vidět celý konec nástupiště a koleje za ním
+    const T = J.T, s = T.delka > 300 ? Math.min(J.s, T.delka - 120) : J.s, vlak = J.vlak;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const palubka = Math.max(120, Math.min(200, H * 0.3)), hor = Math.round((H - palubka) * 0.4), F = W * 0.95, z0 = 2.6, vyska = vlak ? 3.2 : 2.6, py = H - palubka;
     // směr jízdy (plynule)
@@ -281,7 +290,8 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     // vedlejší kolej vlevo: kde OpenStreetMap ukazuje souběžnou kolej (dvoukolejka) a ve stanicích (míjení na jednokolejce)
     // mimo území s mapovými daty (např. Kolín – Praha za hranicí okresu) počet kolejí neznáme: hlavní tratě z oblasti
     // jsou dvoukolejné, proto tam vedlejší kolej kreslíme
-    const vedle = vlak ? S.map(([, , w]) => { const p = bodNa(T, w); return naViceKolej(p[0], p[1]) || !svet.naMape(p[0], p[1]) || T.zs.some(zz => Math.abs(zz.s - w) < 170); }) : null;
+    // obecná druhá kolej jen tam, kde neznáme skutečné koleje z mapy (jinak je kreslí krajina)
+    const vedle = vlak ? S.map(([, , w]) => { if (J.K.zname(w)) return false; const p = bodNa(T, w); return naViceKolej(p[0], p[1]) || !svet.naMape(p[0], p[1]) || T.zs.some(zz => Math.abs(zz.s - w) < 170); }) : null;
     if (vlak) {
       if (vedle.some(Boolean)) {
         usekPasu(posun(VLEVO_KOLEJ - 2.1), posun(VLEVO_KOLEJ + 2.1), '#c9c0ae', vedle);
@@ -324,8 +334,8 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     }
     if (!vTunelu) skutecneObjekty(obj, US, s, lok, naCeste, vlak);
     else if (vyjezd && vyjezd[1] - s < 1400) { const [x, z] = lok(bodNa(T, vyjezd[1])); if (z > 1) obj.push({ typ: 'vyjezd', x, z }); }
-    const dalsi = T.zs.find(zz => zz.s > s + 3);
-    J.dalsi = dalsi ? { n: dalsi.n, prij: dalsi.prij, d: dalsi.s - s } : null;
+    const dalsi = T.zs.find(zz => zz.s > J.s + 3);
+    J.dalsi = dalsi ? { n: dalsi.n, prij: dalsi.prij, d: dalsi.s - J.s } : null;
     for (const zz of T.zs) {
       if (zz.s < s - 5 || zz.s > s + 1500) continue;
       const pa = bodNa(T, zz.s), pb = bodNa(T, zz.s + 5); let nx = -(pb[1] - pa[1]), ny = pb[0] - pa[0]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
@@ -399,7 +409,7 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
   const BARVY = { F: '#6fae5c', Z: '#dccb8e', G: '#b9d8a3', '-': '#bfd9a4', L: '#cfdcae', P: '#a7d38e', A: '#7fb8e0', I: '#c9c4bb', U: '#d6cdbd' };
   const BARVY_SNIH = { F: '#cfdcd2', Z: '#f1f3f2', G: '#eef3f3', '-': '#eef3f3', L: '#e9eeec', P: '#e6efe9', A: '#a9c9e0', I: '#dcdcd8', U: '#e3e1db' };
   const PASY = [[0, 12], [12, 35], [35, 90], [90, 220]];
-  const CESTA = { M: [8, '#a9a39a'], T: [7, '#b3ada3'], R: [5.5, '#bcb6ac'], s: [4, '#c8c1b4'], f: [2.4, '#cdb48a'], w: [4, '#6fa8d8'], r: [3.4, '#bdb4a2'] };
+  const CESTA = { M: [8, '#a9a39a'], T: [7, '#b3ada3'], R: [5.5, '#bcb6ac'], s: [4, '#c8c1b4'], f: [2.4, '#cdb48a'], w: [4, '#6fa8d8'], r: [3.6, '#c9c0ae'], y: [3.4, '#c4baa6'] };
   // pásy krajiny po obou stranách trasy podle skutečných ploch (les, pole, louka, zástavba, voda)
   function kresliKrajinu(S, posun, proj, lok, US, vlak, snih) {
     if (S.length < 2 || !US.length) return;
@@ -427,7 +437,7 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     const nad = new Set(US.flatMap(u => u.krizeni.filter(k => k.typ === 'nad').map(k => k.id)));
     const pasyC = new Map();
     for (const u of US) for (const sg of u.cesty) {
-      if (nad.has(sg.id)) continue;
+      if (nad.has(sg.id) || sg.vlastni) continue;
       const [x1, z1] = lok(sg.a), [x2, z2] = lok(sg.b);
       if ((z1 < 0.5 && z2 < 0.5) || (z1 > 1500 && z2 > 1500)) continue;
       let A = [x1, z1], Bq = [x2, z2];
@@ -442,7 +452,21 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
       }
     }
     { const cp = pasyC.get(snih ? '#f4f4f0' : '#d8d2c6'); if (cp) { ctx.fillStyle = snih ? '#f4f4f0' : '#d8d2c6'; ctx.fill(cp); pasyC.delete(snih ? '#f4f4f0' : '#d8d2c6'); } }
-    for (const c of ['w', 'f', 's', 'r', 'R', 'T', 'M']) { const [, col0] = CESTA[c]; const col = snih && c !== 'w' ? '#e4e2dc' : col0; const p = pasyC.get(col); if (p) { ctx.fillStyle = col; ctx.fill(p); pasyC.delete(col); } }
+    // koleje stanice a souběžné tratě: dvě kolejnice na každé koleji
+    const kol = new Path2D();
+    for (const u of US) for (const sg of u.cesty) {
+      if ((sg.c !== 'r' && sg.c !== 'y') || sg.vlastni) continue;
+      const [x1, z1] = lok(sg.a), [x2, z2] = lok(sg.b); if (z1 < 1 && z2 < 1) continue; if (z1 > 900 && z2 > 900) continue;
+      let A = [x1, z1], Bq = [x2, z2];
+      if (A[1] < 1) { const t = (1 - A[1]) / (Bq[1] - A[1]); A = [A[0] + (Bq[0] - A[0]) * t, 1]; }
+      if (Bq[1] < 1) { const t = (1 - Bq[1]) / (A[1] - Bq[1]); Bq = [Bq[0] + (A[0] - Bq[0]) * t, 1]; }
+      const dx = Bq[0] - A[0], dz = Bq[1] - A[1], l = Math.hypot(dx, dz) || 1;
+      for (const o of [-0.72, 0.72]) { const nx = -dz / l, nz = dx / l, w = 0.07;
+        const q = [[A[0] + nx * (o - w), A[1] + nz * (o - w)], [Bq[0] + nx * (o - w), Bq[1] + nz * (o - w)], [Bq[0] + nx * (o + w), Bq[1] + nz * (o + w)], [A[0] + nx * (o + w), A[1] + nz * (o + w)]].map(v => proj(v[0], v[1]));
+        kol.moveTo(q[0][0], q[0][1]); kol.lineTo(q[1][0], q[1][1]); kol.lineTo(q[2][0], q[2][1]); kol.lineTo(q[3][0], q[3][1]); kol.closePath(); }
+    }
+    for (const c of ['w', 'f', 's', 'y', 'r', 'R', 'T', 'M']) { const [, col0] = CESTA[c]; const col = snih && c !== 'w' ? '#e4e2dc' : col0; const p = pasyC.get(col); if (p) { ctx.fillStyle = col; ctx.fill(p); pasyC.delete(col); } }
+    ctx.fillStyle = '#6b7385'; ctx.fill(kol);
   }
   // přejezd: pryžové panely mezi kolejnicemi (vlak) / koleje přes silnici (autobus)
   function prejezdovePanely(US, s, proj, lok, vlak) {

@@ -5,7 +5,7 @@
 import { decode } from './geo.js';
 
 export const PLOCHY = ['A', 'L', 'I', 'U', 'P', 'F', 'G', 'Z'];   // pořadí přednosti při překryvu ploch
-const CESTY = new Set(['M', 'T', 'R', 's', 'f', 'w', 'r']);
+const CESTY = new Set(['M', 'T', 'R', 's', 'f', 'w', 'r', 'y']);
 const USEK = 200, OKOLI = 260, MAX_DLAZDIC = 30;
 
 // bod v mnohoúhelníku (sudo-liché pravidlo)
@@ -163,7 +163,7 @@ export function vytvorKrajinu(svet, nacti = url => fetch(url).then(r => { if (!r
       const blizko = (p, max) => { let d = 1e9; for (const v of vz) { const e = Math.hypot(v.p[0] - p[0], v.p[1] - p[1]); if (e < d) d = e; } return d < max ? d : -1; };
       // silnice, cesty, vodní toky (a koleje u autobusu) do 250 m od trasy
       for (const t of tiles) for (const s of t.cary) {
-        if (videno.has(s.id) || (vlak && s.c === 'r')) continue;
+        if (videno.has(s.id)) continue;
         const m = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2]; if (blizko(m, 250) < 0 && blizko(s.a, 250) < 0) continue;
         videno.add(s.id); U.cesty.push(s);
       }
@@ -186,10 +186,11 @@ export function vytvorKrajinu(svet, nacti = url => fetch(url).then(r => { if (!r
         if (vlak) for (const v of vz.filter((_, k) => k % 4 === 0)) for (const n of doplnky.nastMriz.kolem(v.p[0], v.p[1])) {
           if (videno.has('n' + n.i)) continue;
           const pr = n.pts.map(naTrasu).filter(Boolean); if (pr.length < 2) continue;
-          const os = pr.map(q => q.o), om = os.reduce((a, b) => a + b, 0) / os.length; if (Math.abs(om) > 14 || Math.abs(om) < 1.5) continue;
+          const os = pr.map(q => q.o), om = os.reduce((a, b) => a + b, 0) / os.length; if (Math.abs(om) > 60 || Math.abs(om) < 1.5) continue;
           videno.add('n' + n.i);
           const ws = pr.map(q => q.w), str = Math.sign(om), blizko = Math.min(...os.map(o => Math.abs(o))), daleko = Math.max(...os.map(o => Math.abs(o)));
-          const o1 = str * Math.max(1.75, Math.min(blizko, 3.5)), o2 = str * Math.max(Math.abs(o1) + 2.5, daleko);   // čára nástupiště = jeho hrana → šířka aspoň 2,5 m
+          // plocha nástupiště: skutečné hrany; čára (jen hrana) → šířka 3 m směrem od naší koleje
+          const o1 = str * Math.max(1.75, blizko), o2 = str * Math.max(Math.abs(o1) + (daleko - blizko < 2 ? 3 : 0), daleko);
           U.nastupiste.push({ w0: Math.min(...ws), w1: Math.max(...ws), o1, o2, ref: n.ref });
         }
         for (const v of vz.filter((_, k) => k % 3 === 0)) {
@@ -198,6 +199,8 @@ export function vytvorKrajinu(svet, nacti = url => fetch(url).then(r => { if (!r
           if (!vlak) for (const q of doplnky.bus.kolem(v.p[0], v.p[1])) { const t = naTrasu([q.x, q.y]); const id = 'z' + Math.round(q.x) + ':' + Math.round(q.y); if (t && Math.abs(t.o) < 14 && !videno.has(id)) { videno.add(id); U.busZast.push({ ...t, f: q.f }); } }
         }
       }
+      // koleje stanice: naše vlastní kolej (leží na trase) se nekreslí podruhé
+      if (vlak) for (const s of U.cesty) if (s.c === 'r' || s.c === 'y') { const t = naTrasu([(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2]); s.vlastni = !!t && Math.abs(t.o) < 2.2; }
       // ulice ve městě: chodníky u silnic v zástavbě
       for (const s of U.cesty) if (/^[RTs]$/.test(s.c)) { const c = tridaBodu((s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2); s.mesto = c === 'L' || c === 'U' || c === 'P'; }
       // stromy: v lese hustě, na loukách, v zahradách a parcích řídce (poloha stromu je náhodná, plocha skutečná)
