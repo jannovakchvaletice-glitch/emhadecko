@@ -1,5 +1,5 @@
 staženo z https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
--rw-r--r-- 1 runner runner 956215668 Dec 19 13:47 cz.pbf
+-rw-r--r-- 1 runner runner 956322015 Dec 20 19:51 cz.pbf
 trať Roztoky u Jilemnice – Kolín: V41 (Sp 1806), 585 bodů
 koridory: 1
 okres Kutná Hora: 1 plocha/y
@@ -8,19 +8,20 @@ Chvaletice: 1 plocha/y
 Kojice: 1 plocha/y
 trať Roztoky u Jilemnice – Kolín: přidáno
 oblast uložena: 1 ploch (ze 5)
-total 1163212
-drwxr-xr-x  2 runner runner      4096 Dec 19 13:48 .
-drwxrwxrwt 14 root   root        4096 Dec 19 13:40 ..
--rw-r--r--  1 runner runner 956215668 Dec 19 13:47 cz.pbf
--rw-r--r--  1 runner runner  19067274 Dec 19 13:48 filtr.pbf
--rw-r--r--  1 runner runner    383591 Dec 19 13:47 hranice.geojson
--rw-r--r--  1 runner runner    397116 Dec 19 13:47 hranice.pbf
--rw-r--r--  1 runner runner     17383 Dec 19 13:47 koridor.geojson
--rw-r--r--  1 runner runner    238030 Dec 19 13:47 oblast.geojson
--rw-r--r--  1 runner runner 192642740 Dec 19 13:48 okres.geojsonseq
--rw-r--r--  1 runner runner  22135969 Dec 19 13:48 okres.pbf
+total 1163324
+drwxr-xr-x  2 runner runner      4096 Dec 20 19:51 .
+drwxrwxrwt 15 root   root        4096 Dec 20 19:49 ..
+-rw-r--r--  1 runner runner 956322015 Dec 20 19:51 cz.pbf
+-rw-r--r--  1 runner runner  19068417 Dec 20 19:51 filtr.pbf
+-rw-r--r--  1 runner runner    383591 Dec 20 19:51 hranice.geojson
+-rw-r--r--  1 runner runner    397116 Dec 20 19:51 hranice.pbf
+-rw-r--r--  1 runner runner     17383 Dec 20 19:51 koridor.geojson
+-rw-r--r--  1 runner runner    238030 Dec 20 19:51 oblast.geojson
+-rw-r--r--  1 runner runner 192648671 Dec 20 19:51 okres.geojsonseq
+-rw-r--r--  1 runner runner  22137184 Dec 20 19:51 okres.pbf
 bbox [ 49.6886, 14.7225, 50.5703, 15.6075 ]
-načteno 397007 prvků OSM, 201020 mapových prvků
+načteno 397022 prvků OSM, 201020 mapových prvků
+nástupiště 259, zastávky autobusu 1806 (s přístřeškem 286), přístřešky 252, návěstidla 485, lávky 521, podchody 63
 přejezdy: 720 (Z 136, S 54, K 159, ? 371), mosty trati 341, mosty silnic 673, tunely 49
 neelektrizované tratě: 507 úseků, víc kolejí vedle sebe: 873 úseků
-hotovo: 1776 dlaždic (největší 167 kB), přehled 554 kB, celkem 36.2 MB, 1945 míst, 578 obcí, 1035 zastávek
+hotovo: 1776 dlaždic (největší 187 kB), přehled 554 kB, celkem 36.9 MB, 1946 míst, 578 obcí, 1035 zastávek
