@@ -1,5 +1,5 @@
 staženo z https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
--rw-r--r-- 1 runner runner 956322015 Dec 20 19:51 cz.pbf
+-rw-r--r-- 1 runner runner 956322015 Dec 20 22:07 cz.pbf
 trať Roztoky u Jilemnice – Kolín: V41 (Sp 1806), 585 bodů
 koridory: 1
 okres Kutná Hora: 1 plocha/y
@@ -9,16 +9,16 @@ Kojice: 1 plocha/y
 trať Roztoky u Jilemnice – Kolín: přidáno
 oblast uložena: 1 ploch (ze 5)
 total 1163324
-drwxr-xr-x  2 runner runner      4096 Dec 20 19:51 .
-drwxrwxrwt 15 root   root        4096 Dec 20 19:49 ..
--rw-r--r--  1 runner runner 956322015 Dec 20 19:51 cz.pbf
--rw-r--r--  1 runner runner  19068417 Dec 20 19:51 filtr.pbf
--rw-r--r--  1 runner runner    383591 Dec 20 19:51 hranice.geojson
--rw-r--r--  1 runner runner    397116 Dec 20 19:51 hranice.pbf
--rw-r--r--  1 runner runner     17383 Dec 20 19:51 koridor.geojson
--rw-r--r--  1 runner runner    238030 Dec 20 19:51 oblast.geojson
--rw-r--r--  1 runner runner 192648671 Dec 20 19:51 okres.geojsonseq
--rw-r--r--  1 runner runner  22137184 Dec 20 19:51 okres.pbf
+drwxr-xr-x  2 runner runner      4096 Dec 20 22:08 .
+drwxrwxrwt 14 root   root        4096 Dec 20 22:04 ..
+-rw-r--r--  1 runner runner 956322015 Dec 20 22:07 cz.pbf
+-rw-r--r--  1 runner runner  19068417 Dec 20 22:08 filtr.pbf
+-rw-r--r--  1 runner runner    383591 Dec 20 22:07 hranice.geojson
+-rw-r--r--  1 runner runner    397116 Dec 20 22:07 hranice.pbf
+-rw-r--r--  1 runner runner     17383 Dec 20 22:07 koridor.geojson
+-rw-r--r--  1 runner runner    238030 Dec 20 22:07 oblast.geojson
+-rw-r--r--  1 runner runner 192648671 Dec 20 22:08 okres.geojsonseq
+-rw-r--r--  1 runner runner  22137184 Dec 20 22:08 okres.pbf
 bbox [ 49.6886, 14.7225, 50.5703, 15.6075 ]
 načteno 397022 prvků OSM, 201020 mapových prvků
 nástupiště 259, zastávky autobusu 1806 (s přístřeškem 286), přístřešky 252, návěstidla 485, lávky 521, podchody 63
