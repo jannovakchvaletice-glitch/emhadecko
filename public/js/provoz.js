@@ -2,7 +2,7 @@
 // Server posílá celé spoje rozdělené na úseky mezi zastávkami; poloha se dopočítává podle času:
 // během úseku vozidlo jede, mezi úseky stojí v zastávce, před prvním a po posledním úseku se nekreslí.
 // Když živá data nejsou k dispozici, jede viditelně označený ukázkový provoz.
-import { decode, route, along } from './geo.js';
+import { decode, route, along, bezVybezku } from './geo.js';
 
 const OBNOVA = 30_000;
 // skutečné GPS polohy vozidel PID přes náš server (/api/gps → Golemio, Operátor ICT); klient Golemio nikdy nevolá přímo
@@ -35,7 +35,7 @@ export class Provoz {
         const st = this.gps.get(g.t), x = P.x(g.o), y = P.y(g.a);
         if (st && st.x === x && st.y === y) { nove.set(g.t, st); continue; }   // stejná poloha – nechat původní čas
         // plynulý přechod: odkud vozidlo naposledy ukazovala mapa
-        nove.set(g.t, { ...g, x, y, tPrij: prijato, z: st && st.zobr ? { ...st.zobr, t: prijato } : null });
+        nove.set(g.t, { ...g, typ: g.y, x, y, tPrij: prijato, z: st && st.zobr ? { ...st.zobr, t: prijato } : null });
       }
       this.gps = nove;
       this.parujGps();
@@ -129,7 +129,7 @@ export class Provoz {
     let r = this.cache.get(g);
     if (!r) {
       const P = this.svet.proj; let pts = [];
-      try { pts = decode(g).map(q => [P.x(q[1]), P.y(q[0])]); } catch { /* poškozená trasa */ }
+      try { pts = bezVybezku(decode(g).map(q => [P.x(q[1]), P.y(q[0])])); } catch { /* poškozená trasa */ }
       this.cache.set(g, r = route(pts));
     }
     return r;
@@ -172,6 +172,26 @@ export class Provoz {
       const p = this.poloha(s, t);
       if (p) out.push({ v: s, ...p });
     }
+    if (!this.ukazka) out.push(...this.gpsBezSpoje(t));
+    return out;
+  }
+  // vozidla PID s GPS, ke kterým v jízdních řádech hry není spoj: ukázat ve skutečné poloze (bez trasy, bez nastoupení).
+  // Vozidlo, které teprve čeká na začátek dalšího spoje (before_track), se nekreslí – jede ještě předchozí spoj.
+  gpsBezSpoje(t) {
+    const out = [], par = new Set(this.gpsPar.values());
+    this.gpsSamo = this.gpsSamo || new Map();
+    for (const g of this.gps.values()) {
+      if (par.has(g.t) || t - g.tPrij > GPS_STARI || /^before_track|^canceled/.test(g.s || '')) continue;
+      const mhd = /^MHD/i.test(g.l || ''), druh = g.typ === 'train' ? 'vlak' : g.typ === 'bus' ? (mhd ? 'mhd' : 'bus') : null;   // typ = druh vozidla z Golemia (y je souřadnice)
+      if (!druh) continue;
+      // plynulý přesun z minulé GPS polohy na novou (3 s), aby vozidlo neskákalo
+      let z = this.gpsSamo.get(g.t);
+      if (!z || z.cil !== g) { const odkud = z ? z.ted : { x: g.x, y: g.y }; z = { cil: g, od: odkud, t0: t, ted: odkud }; this.gpsSamo.set(g.t, z); }
+      const k = Math.min(1, (t - z.t0) / 3000), x = z.od.x + (g.x - z.od.x) * k, y = z.od.y + (g.y - z.od.y) * k; z.ted = { x, y };
+      const v = { id: 'gps:' + g.t, linka: mhd ? linkaPID(g.l) : g.l, nazev: '', druh, jenGps: true };
+      out.push({ v, x, y, ...(g.b != null ? { a: (g.b - 90) * Math.PI / 180 } : {}), stoji: g.s === 'at_stop', usek: null, dalsi: null, gps: true, gpsZp: g.d != null ? Math.round(g.d / 60) : null });
+    }
+    if (this.gpsSamo.size > 400) this.gpsSamo.clear();
     return out;
   }
   // poloha jednoho spoje (kabina) – bez přepočtu všech vozidel v každém snímku

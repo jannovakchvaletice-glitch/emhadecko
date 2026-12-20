@@ -10,7 +10,7 @@ import { POI, C } from './styl.js';
 import { POJMY, pojem } from './pojmy.js';
 import { pruvodceJizdenkou } from './jizdenky.js';
 import { vytvorKabinu, KROKY, slovne } from './kabina.js';
-import { decode } from './geo.js';
+import { decode, bezVybezku } from './geo.js';
 import { P as POCASI, hlidejPocasi } from './pocasi.js';
 import { VERZE_APP } from './verze.js';
 import { STYL, kategorie, stylVlaku, zapamatuj, neznamy, nastavNeelektro, nastavViceKolej, dopravceCesky } from './vlaky.js';
@@ -82,6 +82,11 @@ function stavVozidla(q) {
 }
 function infoVozidlo(v, q) {
   if (provoz.ukazka) { ui.otevri(`<h2>${odznak(v.linka, v.druh)} ${DRUH[v.druh]}</h2><p class="pozn">Ukázkové vozidlo – živá data se nenačetla.</p>`); return; }
+  if (v.jenGps) {
+    ui.otevri(`<h2>${odznak(v.linka, v.druh)} ${DRUH[v.druh]}</h2><dl><dt>Poloha</dt><dd>GPS (PID / Golemio)</dd>${q && q.gpsZp != null ? `<dt>Zpoždění</dt><dd>${zpTxt(q.gpsZp)}</dd>` : ''}</dl>
+      <p class="pozn">Tohle vozidlo opravdu jede tady – víme to z jeho GPS. Jeho spoj ale není v jízdních řádech hry, proto u něj neukážeme trasu a nedá se do něj nastoupit.</p>`);
+    ui.oznac('vozidlo-' + v.id); return;
+  }
   const nazev = v.nazev && v.nazev !== v.linka && !/^MHD/i.test(v.nazev) ? v.nazev : '';
   ui.otevri(`<h2>${odznak(v.linka, v.druh)} ${DRUH[v.druh]} ${esc(nazev)}</h2>${v.druh === 'vlak' ? `<p class="pozn" id="voz-druh">${esc(popisVlaku(v, q ? q.x : 0, q ? q.y : 0))}</p>` : ''}<div id="voz-stav">${stavVozidla(q)}</div>
     <div class="tlacitka"><button class="hlavni" data-a="svezt">🎟️ Svézt se</button><button class="druhe" data-a="ridit">🧑‍✈️ Řídit</button></div>
@@ -198,7 +203,7 @@ async function trasaSpoje(trip, el, odZastavky, vozidloId) {
     }
     if (!el.isConnected) return;
     const P = svet.proj; let pts = [];
-    try { pts = decode(t.g, t.pr).map(q => [P.x(q[1]), P.y(q[0])]); } catch { /* bez tvaru */ }
+    try { pts = bezVybezku(decode(t.g, t.pr).map(q => [P.x(q[1]), P.y(q[0])])); } catch { /* bez tvaru */ }
     aktTrasa = pts.length > 1 ? { id: vozidloId || trip, pts, barva: t.druh === 'vlak' ? C.vlak : t.druh === 'mhd' ? C.mhd : '#d99a1e' } : null;
     let od = null;
     if (vozidloId) { const q = mapa.polohy.find(x => x.v.id === vozidloId); if (q) od = [q.x, q.y]; }

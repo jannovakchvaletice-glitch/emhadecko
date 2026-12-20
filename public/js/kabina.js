@@ -1,11 +1,12 @@
 // Pohled z kabiny („Svézt se → Z kabiny“) a režim „Řídit“: kreslená cesta před vozidlem v jednoduché perspektivě,
 // skutečné příští zastávky a pokyny řidiče. Vozidlo jede samo podle skutečné polohy (Transitous) a jízdního řádu;
 // rychlost a kroky v zastávce (otevřít / zavřít dveře) se odvozují z času, ne ze skutečných dveří.
-import { decode } from './geo.js';
+import { decode, bezVybezku } from './geo.js';
 import { jmeno, hhmm, esc } from './cesta.js';
 import { P as POCASI, vytvorSrazky } from './pocasi.js';
 import { stylVlaku, jePID, PID_BUS, naViceKolej } from './vlaky.js';
 import { vytvorKrajinu, spojRozsahy } from './krajina.js';
+import { vytvorZvuky } from './zvuky.js';
 const srazkyKabina = vytvorSrazky();
 
 const KROKY = ['Jízda', 'Zastavení', 'Otevření dveří', 'Zavření dveří', 'Odjezd'];
@@ -14,7 +15,7 @@ export { KROKY };
 // trasa spoje ve světových metrech, kumulativní délka a poloha zastávek na trase
 export function pripravTrasu(t, P) {
   let raw = [];
-  try { raw = decode(t.g, t.pr).map(q => [P.x(q[1]), P.y(q[0])]); } catch { /* bez tvaru */ }
+  try { raw = bezVybezku(decode(t.g, t.pr).map(q => [P.x(q[1]), P.y(q[0])])); } catch { /* bez tvaru */ }
   const pts = [];
   for (const p of raw) { const l = pts[pts.length - 1]; if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.5) pts.push(p); }
   bezOstnu(pts);
@@ -112,17 +113,17 @@ const hash = k => { let h = (k * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul
 
 export function vytvorKabinu({ svet, provoz, onPokyn }) {
   let obal = null, cv = null, ctx = null, pokynEl = null, dalsiEl = null, raf = 0, J = null, W = 0, H = 0, dpr = 1, akce = {};
-  const krajina = vytvorKrajinu(svet);
+  const krajina = vytvorKrajinu(svet), zvuky = vytvorZvuky();
 
   function vytvor() {
     obal = document.createElement('div'); obal.id = 'kabina';
     obal.innerHTML = `<canvas aria-label="Pohled z kabiny"></canvas>
       <div class="kabina-horni"><div class="kabina-pokyn" hidden></div>
-        <div class="kabina-radek"><div class="kabina-dalsi"></div><div class="kabina-ovl"><button data-k="mapa" aria-label="Zpět na mapu">🗺️</button><button data-k="konec">Vystoupit</button></div></div>
+        <div class="kabina-radek"><div class="kabina-dalsi"></div><div class="kabina-ovl"><button data-k="zvuk" aria-label="Zvuky zapnout nebo vypnout">${zvuky.zapnuto() ? '🔊' : '🔇'}</button><button data-k="mapa" aria-label="Zpět na mapu">🗺️</button><button data-k="konec">Vystoupit</button></div></div>
         <p class="kabina-pozn">Jede samo podle skutečné polohy a jízdního řádu.</p></div>`;
     document.body.appendChild(obal);
     cv = obal.querySelector('canvas'); ctx = cv.getContext('2d'); pokynEl = obal.querySelector('.kabina-pokyn'); dalsiEl = obal.querySelector('.kabina-dalsi');
-    obal.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; if (b.dataset.k === 'mapa' && akce.mapa) akce.mapa(); if (b.dataset.k === 'konec' && akce.konec) akce.konec(); });
+    obal.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; if (b.dataset.k === 'zvuk') { b.textContent = zvuky.prepni() ? '🔊' : '🔇'; if (J && zvuky.zapnuto()) zvuky.start(J.vlak); } if (b.dataset.k === 'mapa' && akce.mapa) akce.mapa(); if (b.dataset.k === 'konec' && akce.konec) akce.konec(); });
   }
   function start(v, t, ridit, a = {}) {
     akce = a;
@@ -131,9 +132,10 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     J.K = krajina.trasa(J.T, J.vlak, bodNa);
     obal.hidden = false; document.body.classList.add('v-kabine');
     pokynEl.hidden = !ridit;
+    zvuky.start(J.vlak);
     cancelAnimationFrame(raf); raf = requestAnimationFrame(snimek);
   }
-  function stop() { J = null; cancelAnimationFrame(raf); if (obal) obal.hidden = true; document.body.classList.remove('v-kabine'); }
+  function stop() { zvuky.stop(); J = null; cancelAnimationFrame(raf); if (obal) obal.hidden = true; document.body.classList.remove('v-kabine'); }
   const stav = () => (J && J.pokyn) || null;
 
   function rozmer() {
@@ -379,6 +381,7 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
     }
     if (!vTunelu) zabradliMostu(US, s, proj, lok, vlak);
     upozorneni(US, s, hor, vlak);
+    zvukKrajiny(US, s, vTunelu, vlak);
     // noc: ztmavit krajinu, světla vozidla svítí na cestu před ním
     if (noc) {
       ctx.fillStyle = 'rgba(10,16,40,.55)'; ctx.fillRect(0, 0, W, py);
@@ -577,6 +580,19 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
         }
       }
     }
+  }
+  // zvuky podle toho, kde vozidlo právě jede (most, tunel, přejezd) a co dělá (rychlost, dveře)
+  function zvukKrajiny(US, s, vTunelu, vlak) {
+    const most = J.mosty.some(([a, b]) => s >= a - 2 && s <= b + 2) || US.some(u => u.krizeni.some(k => (k.typ === 'voda' || k.typ === 'pod') && Math.abs(k.w - s) < 8));
+    let prejezd = null;
+    for (const u of US) for (const k of u.krizeni) {
+      if (!k.typ || !k.typ.startsWith('prejezd')) continue;
+      const d = k.w - s; if (d < -30 || d > 300 || (prejezd && Math.abs(prejezd.d) < Math.abs(d))) continue;
+      const t = k.typ.slice(7), svetla = t === 'Z' || t === 'S';
+      const blik = svetla && (vlak || (J.okoli || []).some(q => q.v.druh === 'vlak' && Math.hypot(q.x - k.p[0], q.y - k.p[1]) < 700));
+      prejezd = { d, blik, id: k.id + ':' + Math.round(k.w) };
+    }
+    zvuky.aktualizuj({ v: J.rychl || 0, most, tunel: vTunelu, prejezd, krok: J.q && J.q.stoji && J.pokyn ? J.pokyn.krok : -1, stoji: !!(J.q && J.q.stoji) });
   }
   // bublina: přejezd nebo tunel před námi
   function upozorneni(US, s, hor, vlak) {

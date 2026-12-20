@@ -1,6 +1,15 @@
 {
   "verze": [
     {
+      "verze": "1.16",
+      "datum": "2026-12-20",
+      "zmeny": [
+        "Zvuky v kabině (lze vypnout tlačítkem 🔊): u vlaku dunění a cvakání kolejnic podle rychlosti, dutý zvuk na mostě, ozvěna v tunelu, zvonek přejezdu, houkačka před přejezdem bez světel a pípání a syčení dveří; u autobusu motor, pneumatiky, spáry mostu, tunel, zvonek přejezdu a dveře.",
+        "Na mapě jsou i vozidla PID s GPS, jejichž spoj není v jízdních řádech hry (bez trasy a bez nastoupení).",
+        "Oprava: trasy už nemají „výběžky“ – kusy, kam tvar trasy zajel a po vlastní stopě se vrátil (např. vlak R9 před Kolínem)."
+      ]
+    },
+    {
       "verze": "1.15",
       "datum": "2026-12-19",
       "zmeny": [

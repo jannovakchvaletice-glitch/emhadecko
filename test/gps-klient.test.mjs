@@ -52,3 +52,24 @@ test('plynulá poloha: nová GPS za vozidlem ho nevrátí, GPS před ním ho nec
   const a = P.poloha(s, t0 + 15500).x, b = P.poloha(s, t0 + 30000).x;
   assert.ok(b > a && b - a < 900 && a < 1500);                         // dojíždí plynule, neskočí
 });
+
+test('GPS vozidlo bez spoje v jízdních řádech se ukáže, čekající na další spoj ne', () => {
+  const svet = { proj: { x: lon => lon * 1000, y: lat => -lat * 1000 } };
+  const P = new Provoz(svet), t0 = 2_000_000;
+  P.list = [];
+  P.gps = new Map([
+    ['2801_183_260905', { t: '2801_183_260905', l: '801', typ: 'bus', x: 100, y: -50, b: 90, d: 39, s: 'on_track', tPrij: t0 }],
+    ['1781_1_1', { t: '1781_1_1', l: 'MHD 1', typ: 'bus', x: 0, y: 0, b: null, d: 0, s: 'at_stop', tPrij: t0 }],
+    ['2801_1639_260725', { t: '2801_1639_260725', l: '801', typ: 'bus', x: 5, y: 5, b: 0, d: 0, s: 'before_track_delayed', tPrij: t0 }],
+  ]);
+  P.parujGps();
+  const q = P.polohy(t0);
+  assert.equal(q.length, 2);
+  const b = q.find(x => x.v.linka === '801');
+  assert.ok(b.v.jenGps && b.gps && b.v.druh === 'bus' && b.x === 100 && Math.abs(b.a) < 1e-9 && b.gpsZp === 1);
+  assert.equal(q.find(x => x.v.linka === '1').v.druh, 'mhd');
+  // nová poloha: přesun plynule, ne skokem
+  P.gps.set('2801_183_260905', { ...P.gps.get('2801_183_260905'), x: 400, tPrij: t0 + 15000 });
+  const x1 = P.polohy(t0 + 15000).find(x => x.v.linka === '801').x, x2 = P.polohy(t0 + 16500).find(x => x.v.linka === '801').x, x3 = P.polohy(t0 + 19000).find(x => x.v.linka === '801').x;
+  assert.ok(x1 === 100 && x2 > 200 && x2 < 300 && x3 === 400);
+});
