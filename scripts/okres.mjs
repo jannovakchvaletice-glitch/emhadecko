@@ -5,7 +5,7 @@
 import { mkdir, writeFile, rm, readFile } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { classify, poiType, UNNAMED_OK, DEFAULT_NAME, AREAS, buildTiles, mergeStops, bboxOf, TILE, encode, simplify, prejezdTyp, mostTunel } from './lib/mapdata.mjs';
+import { classify, poiType, UNNAMED_OK, DEFAULT_NAME, AREAS, buildTiles, mergeStops, bboxOf, TILE, encode, simplify, prejezdTyp, mostTunel, jeNastupiste, busZastavka, jePristresek, jeNavestidlo } from './lib/mapdata.mjs';
 
 const [hraniceSoubor, dataSoubor] = process.argv.slice(2);
 if (!hraniceSoubor || !dataSoubor) { console.error('Použití: node scripts/okres.mjs <hranice.geojson> <okres.geojsonseq>'); process.exit(1); }
@@ -33,7 +33,7 @@ async function main() {
   console.log('bbox', bbox);
 
   const feats = border.map(pts => ({ c: 'H', pts, tags: {} }));
-  const poi = [], obce = [], stopsRaw = [], seen = new Set(), neel = [], koleje = [], prejezdy = [], mt = { mz: [], ms: [], tz: [], ts: [] };
+  const poi = [], obce = [], stopsRaw = [], seen = new Set(), neel = [], koleje = [], prejezdy = [], mt = { mz: [], ms: [], tz: [], ts: [], mf: [], tf: [] }, nast = [], busz = [], pristr = [], navest = [];
   let n = 0;
   const rl = createInterface({ input: createReadStream(dataSoubor, 'utf8'), crlfDelay: Infinity });
   for await (let line of rl) {
@@ -46,8 +46,13 @@ async function main() {
       const [lon, lat] = g.coordinates;
       if (t.place && t.name && /^(town|village|hamlet|suburb)$/.test(t.place)) obce.push([t.name, +lat.toFixed(5), +lon.toFixed(5), t.place]);
       const pt0 = prejezdTyp(t); if (pt0) prejezdy.push([+lat.toFixed(6), +lon.toFixed(6), pt0]);
+      const bz = busZastavka(t); if (bz != null) busz.push([+lat.toFixed(6), +lon.toFixed(6), bz]);
+      if (jeNavestidlo(t)) navest.push([+lat.toFixed(6), +lon.toFixed(6)]);
       if (isStop(t) && t.name) stopsRaw.push({ n: t.name, lat, lon, d: [/^(station|halt)$/.test(t.railway || '') || t.train === 'yes' ? 'vlak' : 'bus'] });
     }
+    // nástupiště a přístřešky pro pohled z kabiny
+    if (jeNastupiste(t)) for (const l of (g.type === 'Point' ? [] : g.type.includes('Polygon') ? outerRings(g) : lines(g))) nast.push([ll(l), String(t.ref || t['railway:platform:ref'] || '')]);
+    if (jePristresek(t)) { const c0 = center(g); if (c0) pristr.push([+c0[1].toFixed(6), +c0[0].toFixed(6)]); }
     // místa (POI) z bodů i ploch
     const pt = poiType(t);
     if (pt) {
@@ -63,7 +68,7 @@ async function main() {
     if (c === 'r') for (const l of lines(g)) koleje.push(ll(l));
     // mosty a tunely trati (r, y) a silnic (M, T, R, s) pro pohled z kabiny
     const most = mostTunel(t);
-    if (most && (c === 'r' || c === 'y' || /^[MTRs]$/.test(c))) for (const l of lines(g)) mt[(most === 'm' ? 'm' : 't') + (c === 'r' || c === 'y' ? 'z' : 's')].push(ll(l));
+    if (most && (c === 'r' || c === 'y' || /^[MTRsf]$/.test(c))) for (const l of lines(g)) mt[(most === 'm' ? 'm' : 't') + (c === 'r' || c === 'y' ? 'z' : c === 'f' ? 'f' : 's')].push(ll(l));
   }
   console.log(`načteno ${n} prvků OSM, ${feats.length} mapových prvků`);
   const stops = mergeStops(stopsRaw);
@@ -80,7 +85,9 @@ async function main() {
   await put('neelektro.json', { v: 1, l: neel.map(p => encode(simplify(p, 15))) });
   const vice = viceKolejne(koleje);
   await put('vicekolej.json', { v: 1, l: vice.map(p => encode(simplify(p, 10))) });
-  await put('krajina.json', { v: 1, p: prejezdy, ...Object.fromEntries(Object.entries(mt).map(([k, a]) => [k, a.map(p => encode(simplify(p, 2)))])) });
+  await put('krajina.json', { v: 2, p: prejezdy, ...Object.fromEntries(Object.entries(mt).map(([k, a]) => [k, a.map(p => encode(simplify(p, 2)))])),
+    np: nast.map(([p, ref]) => [encode(simplify(p, 1)), ref]), bz: busz, ps: pristr, nv: navest });
+  console.log(`nástupiště ${nast.length}, zastávky autobusu ${busz.length} (s přístřeškem ${busz.filter(b => b[2].includes('s')).length}), přístřešky ${pristr.length}, návěstidla ${navest.length}, lávky ${mt.mf.length}, podchody ${mt.tf.length}`);
   console.log(`přejezdy: ${prejezdy.length} (${['Z', 'S', 'K', '?'].map(k => k + ' ' + prejezdy.filter(p => p[2] === k).length).join(', ')}), mosty trati ${mt.mz.length}, mosty silnic ${mt.ms.length}, tunely ${mt.tz.length + mt.ts.length}`);
   console.log(`neelektrizované tratě: ${neel.length} úseků, víc kolejí vedle sebe: ${vice.length} úseků`);
   await put('meta.json', { v: 1, nazev: OKRES, bbox, tile: TILE, tiles: [...tiles.keys()].sort(), poi: poi.length, zastavky: stops.length, vytvoreno: new Date().toISOString(), zdroj: '© přispěvatelé OpenStreetMap (ODbL), balík Geofabrik' });

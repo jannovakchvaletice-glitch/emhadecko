@@ -53,6 +53,34 @@ export function mostTunel(t) {
   return null;
 }
 
+// budova pro pohled z kabiny: druh + počet podlaží + tvar střechy, např. „d2g“ (rodinný dům, 2 podlaží, sedlová)
+// druh: d rodinný dům, p bytový dům, k kostel, n nádražní budova, h hala/sklad/zemědělská, g garáž/kůlna, o veřejná/obchodní, y jiná
+export function budovaInfo(t) {
+  if (!t || !t.building) return '';
+  const b = t.building, a = t.amenity;
+  const druh = /^(church|chapel|cathedral)$/.test(b) || a === 'place_of_worship' ? 'k'
+    : b === 'train_station' || t.railway === 'station' ? 'n'
+    : /^(house|detached|semidetached_house|terrace|bungalow|farm|cabin)$/.test(b) ? 'd'
+    : /^(apartments|residential|dormitory)$/.test(b) ? 'p'
+    : /^(industrial|warehouse|barn|farm_auxiliary|agricultural|hangar|manufacture|storage_tank|greenhouse|cowshed|stable)$/.test(b) ? 'h'
+    : /^(garage|garages|shed|carport|hut|roof)$/.test(b) ? 'g'
+    : /^(commercial|retail|office|school|public|civic|hospital|kindergarten|university|government|hotel|supermarket|sports_hall)$/.test(b) ? 'o' : 'y';
+  const lv = parseInt(t['building:levels'], 10), patra = lv > 0 && lv < 40 ? String(lv) : '';
+  const rs = t['roof:shape'], str = rs === 'flat' ? 'f' : rs === 'gabled' ? 'g' : /^(hipped|half-hipped|pyramidal)$/.test(rs || '') ? 'h' : '';
+  return druh + patra + str;
+}
+// nástupiště vlaku (čára nebo plocha)
+export function jeNastupiste(t) { return !!t && (t.railway === 'platform' || (t.public_transport === 'platform' && (t.train === 'yes' || t.railway === 'platform'))); }
+// zastávka autobusu (bod) a její vybavení: s přístřešek, b lavička
+export function busZastavka(t) {
+  if (!t || !(t.highway === 'bus_stop' || (t.public_transport === 'platform' && t.bus === 'yes'))) return null;
+  return (t.shelter === 'yes' ? 's' : '') + (t.bench === 'yes' ? 'b' : '');
+}
+// přístřešek pro cestující
+export function jePristresek(t) { return !!t && t.amenity === 'shelter' && (t.shelter_type === 'public_transport' || !t.shelter_type); }
+// hlavní návěstidlo (vjezdové, odjezdové, cestové …)
+export function jeNavestidlo(t) { return !!t && t.railway === 'signal' && !!(t['railway:signal:main'] || t['railway:signal:combined']); }
+
 export const POI_TYPES = ['skola', 'skolka', 'divadlo', 'kino', 'obchod', 'nadrazi', 'nemocnice', 'urad', 'posta', 'knihovna', 'hriste', 'sportoviste', 'koupaliste', 'kostel', 'pamatka', 'muzeum'];
 
 export function poiType(t) {
@@ -178,7 +206,7 @@ export function buildTiles(features, bbox) {
     const det = simplify(pts, TOL_DETAIL[c] ?? 2);
     if (AREAS.has(c) && det.length < 3) continue;
     const enc = encode(det);
-    for (const k of tileKeys(bboxOf(det), grid)) { let t = tiles.get(k); if (!t) tiles.set(k, t = { l: {} }); push(t.l, c, enc); }
+    for (const k of tileKeys(bboxOf(det), grid)) { let t = tiles.get(k); if (!t) tiles.set(k, t = { l: {} }); push(t.l, c, enc); if (c === 'b') (t.bi || (t.bi = [])).push(budovaInfo(ft.tags)); }
     if (c in TOL_OVERVIEW && (c !== 'w' || OVERVIEW_W(ft.tags || {}))) {
       if (MIN_AREA_OVERVIEW[c] && areaM2(pts) < MIN_AREA_OVERVIEW[c]) continue;
       const o = simplify(pts, TOL_OVERVIEW[c]);

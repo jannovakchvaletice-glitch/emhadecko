@@ -83,3 +83,24 @@ test('přejezdy, mosty a tunely pro pohled z kabiny', async () => {
   assert.equal(mostTunel({ tunnel: 'culvert' }), null);
   assert.equal(mostTunel({ tunnel: 'building_passage' }), null);
 });
+
+test('budovy, nástupiště, zastávky, přístřešky a návěstidla pro kabinu', async () => {
+  const m = await import('../scripts/lib/mapdata.mjs');
+  assert.equal(m.budovaInfo({ building: 'house', 'building:levels': '2', 'roof:shape': 'gabled' }), 'd2g');
+  assert.equal(m.budovaInfo({ building: 'apartments', 'building:levels': '8', 'roof:shape': 'flat' }), 'p8f');
+  assert.equal(m.budovaInfo({ building: 'yes', amenity: 'place_of_worship' }), 'k');
+  assert.equal(m.budovaInfo({ building: 'train_station' }), 'n');
+  assert.equal(m.budovaInfo({ building: 'yes', 'building:levels': 'x' }), 'y');
+  assert.equal(m.budovaInfo({ highway: 'service' }), '');
+  assert.equal(m.jeNastupiste({ railway: 'platform' }), true);
+  assert.equal(m.jeNastupiste({ public_transport: 'platform', bus: 'yes' }), false);
+  assert.equal(m.busZastavka({ highway: 'bus_stop', shelter: 'yes', bench: 'yes' }), 'sb');
+  assert.equal(m.busZastavka({ highway: 'bus_stop' }), '');
+  assert.equal(m.busZastavka({ railway: 'platform' }), null);
+  assert.equal(m.jePristresek({ amenity: 'shelter', shelter_type: 'picnic_shelter' }), false);
+  assert.equal(m.jePristresek({ amenity: 'shelter', shelter_type: 'public_transport' }), true);
+  assert.equal(m.jeNavestidlo({ railway: 'signal', 'railway:signal:main': 'CZ-DE:Hl' }), true);
+  assert.equal(m.jeNavestidlo({ railway: 'signal', 'railway:signal:distant': 'x' }), false);
+  const { tiles } = m.buildTiles([{ c: 'b', pts: [[50, 15], [50.0001, 15], [50.0001, 15.0001], [50, 15.0001]], tags: { building: 'house', 'building:levels': '2' } }], [49.9, 14.9, 50.1, 15.1]);
+  const t = [...tiles.values()][0]; assert.deepEqual(t.bi, ['d2']); assert.equal(t.l.b.length, 1);
+});
