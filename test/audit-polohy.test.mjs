@@ -22,3 +22,14 @@ test('server odebere projetý úsek → vozidlo neposkočí; přidá úsek na za
   odpovez(s(U())); await P.nacti();
   const x2 = P.polohy(t + 500)[0].x; assert.ok(x2 >= x1 && x2 - x1 < 30, `poskočilo o ${x2 - x1} m`);
 });
+
+test('krátký výpadek /api/vozidla nechá živá vozidla; ukázka až po delší době nebo bez dat', async () => {
+  const P = novy(), t = Date.now();
+  svet.lines = { r: [], M: [], T: [] };
+  odpovez([{ id: 's1', linka: '1', druh: 'bus', useky: [usek('A', 'B', 0, 5000, t - 60_000, t + 600_000)] }]); await P.nacti();
+  globalThis.fetch = async () => new Response('{}', { status: 503 }); await P.nacti();
+  assert.equal(P.ukazka, false); assert.equal(P.stav, 'starší data'); assert.ok(P.polohaSpoje('s1', t));
+  P.nacteno = t - 6 * 60_000; await P.nacti();
+  assert.equal(P.ukazka, true);
+  const Q = novy(); await Q.nacti(); assert.equal(Q.ukazka, true);   // nikdy nic nepřišlo → ukázka hned
+});

@@ -4,7 +4,7 @@
 // Když živá data nejsou k dispozici, jede viditelně označený ukázkový provoz.
 import { decode, route, along, bezVybezku } from './geo.js';
 
-const OBNOVA = 30_000;
+const OBNOVA = 30_000, VYPADEK = 5 * 60_000;   // po výpadku delším než 5 min ukázkový provoz
 // skutečné GPS polohy vozidel PID přes náš server (/api/gps → Golemio, Operátor ICT); klient Golemio nikdy nevolá přímo
 const GPS_OBNOVA = 15_000, GPS_STARI = 90_000, GPS_PAROVANI_M = 2500, GPS_NA_TRASE_M = 150;
 const GPS_OBLAST = '50.59,14.70,49.66,15.62';   // sever, západ, jih, východ – oblast hry (stejná adresa pro všechny → mezipaměť)
@@ -164,10 +164,14 @@ export class Provoz {
       this.list = nove;
       for (const k of this.cache.keys()) if (!used.has(k)) this.cache.delete(k);
       if (this.gps.size) this.parujGps();
-      this.stav = j.stare ? 'starší data' : 'živě'; this.cas = j.t; this.ukazka = false;
+      this.stav = j.stare ? 'starší data' : 'živě'; this.cas = j.t; this.ukazka = false; this.nacteno = Date.now();
     } catch {
-      if (!this.ukazka) { this.list = demo(this.svet); this.ukazka = true; }
-      this.stav = 'ukázka';
+      // krátký výpadek: vozidla jedou dál podle posledních dat (jinak by se rozjetá jízda ukončila falešnou konečnou)
+      if (!this.ukazka && this.nacteno && Date.now() - this.nacteno < VYPADEK) this.stav = 'starší data';
+      else {
+        if (!this.ukazka) { this.list = demo(this.svet); this.ukazka = true; }
+        this.stav = 'ukázka';
+      }
     }
     this.onChange();
   }
