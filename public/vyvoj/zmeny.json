@@ -1,6 +1,18 @@
 {
   "verze": [
     {
+      "verze": "1.18",
+      "datum": "2026-12-30",
+      "zmeny": [
+        "Oprava: vozidla na mapě při obnovení dat neposkakují o celý projetý úsek trasy.",
+        "Oprava: krátký výpadek dat už neukončí jízdu hlášením konečné; vozidla jedou dál podle posledních známých údajů.",
+        "Oprava: klepnutí na logo bez signálu hru nerozbije.",
+        "Stránka pro rodiče: po výpadku připojení se sledování samo obnoví; stránka se otevře i bez signálu.",
+        "Vyhledávání spojení má vlastní limit dotazů, takže ho nespotřebuje mapa.",
+        "Bezpečnější vložení kódu postupu z jiného zařízení."
+      ]
+    },
+    {
       "verze": "1.17",
       "datum": "2026-12-20",
       "zmeny": [
