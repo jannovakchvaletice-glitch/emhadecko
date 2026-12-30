@@ -7,10 +7,41 @@ const pamet = new Map<string, { t: number; v: unknown }>();
 export async function sPameti<T>(klic: string, ttlMs: number, ziskej: () => Promise<T>): Promise<T> {
   const p = pamet.get(klic);
   if (p && Date.now() - p.t < ttlMs) return p.v as T;
-  const v = await ziskej();
-  pamet.set(klic, { t: Date.now(), v });
-  if (pamet.size > 500) pamet.delete(pamet.keys().next().value as string);
-  return v;
+  // stejný dotaz už běží v jiném požadavku: počkat na jeho výsledek (30 hráčů najednou = jedno volání zdroje)
+  // (kontrola a zahaj() musí proběhnout bez await mezi nimi, jinak by se dotazy rozběhly všechny)
+  const od = Date.now();
+  while (probiha(klic)) {
+    await chvilku();
+    const n = pamet.get(klic);
+    if (n && n.t >= od) return n.v as T;
+    const ch = chyby.get(klic);
+    if (ch && ch.t >= od) throw new Error(ch.zprava);
+  }
+  const hotovo = zahaj(klic);
+  try {
+    const v = await ziskej();
+    pamet.set(klic, { t: Date.now(), v }); chyby.delete(klic);
+    if (pamet.size > 500) pamet.delete(pamet.keys().next().value as string);
+    return v;
+  } catch (e) {
+    chyby.set(klic, { t: Date.now(), zprava: (e as Error)?.message || 'chyba' });
+    if (chyby.size > 500) chyby.delete(chyby.keys().next().value as string);
+    throw e;
+  } finally { hotovo(); }
+}
+
+// Slučování souběžných dotazů. Workers nedovolují sdílet rozpracovanou operaci (Promise s fetch) mezi požadavky,
+// proto se sdílí jen údaj „běží od“ a čekající požadavek se po chvilkách dívá do paměti vlastním časovačem.
+// Když první požadavek zanikne (hráč odešel), po LIMIT_CEKANI převezme práci některý z čekajících.
+export const LIMIT_CEKANI = 15_000;
+const bezi = new Map<string, number>();
+const chyby = new Map<string, { t: number; zprava: string }>();
+export const probiha = (klic: string) => { const z = bezi.get(klic); return z != null && Date.now() - z < LIMIT_CEKANI; };
+export const chvilku = () => new Promise(r => setTimeout(r, 40));
+/** Označí dotaz za probíhající; vrácená funkce ho ukončí. */
+export function zahaj(klic: string): () => void {
+  const z = Date.now(); bezi.set(klic, z);
+  return () => { if (bezi.get(klic) === z) bezi.delete(klic); };
 }
 
 // jednoduché omezení počtu požadavků na IP a adresu API v rámci instance (náhrada rateLimit z Netlify)

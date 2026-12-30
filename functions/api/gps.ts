@@ -4,7 +4,7 @@
 // v datovém centru); klienti dostávají kopii a jen výřez podle oblasti (bb) nebo jednoho spoje (trip).
 // Bez klíče 503, při chybě Golemio 502 (s posledními známými daty, pokud jsou), bez filtru 400.
 import { BBOX } from '../../lib/provoz.mts';
-import { json, prilisCasto, moc } from '../_lib/sdilene.ts';
+import { json, prilisCasto, moc, probiha, chvilku, zahaj } from '../_lib/sdilene.ts';
 
 interface RL { limit(o: { key: string }): Promise<{ success: boolean }> }
 export interface GpsEnv { GOLEMIO_TOKEN?: string; GPS_LIMIT?: RL }
@@ -41,15 +41,22 @@ export function prevod(j: any): GV[] {
 }
 
 async function vsechny(env: GpsEnv): Promise<{ snimek: Snimek | null; chyba: boolean }> {
+  // Golemio právě volá jiný požadavek → počkat na jeho data
+  while (!(pamet && Date.now() - pamet.at < PLATNOST) && Date.now() >= pauzaDo && probiha('gps')) await chvilku();
   if (pamet && Date.now() - pamet.at < PLATNOST) return { snimek: pamet, chyba: false };
   if (Date.now() < pauzaDo) return { snimek: pamet, chyba: true };
+  const hotovo = zahaj('gps');
+  try { return await stahni(env); } finally { hotovo(); }
+}
+
+async function stahni(env: GpsEnv): Promise<{ snimek: Snimek | null; chyba: boolean }> {
   const cache = (globalThis as any).caches?.default, ck = new Request(KLIC_CACHE);
   if (cache) {
     try { const c = await cache.match(ck); if (c) { const j = await c.json() as Snimek; if (Date.now() - j.at < PLATNOST_CACHE) { pamet = j; return { snimek: j, chyba: false }; } } } catch { /* bez mezipaměti */ }
   }
   try {
     const r = await fetch(`https://api.golemio.cz/v2/public/vehiclepositions?boundingBox=${OBLAST}`, {
-      headers: { 'X-Access-Token': env.GOLEMIO_TOKEN!, 'Accept-Encoding': 'gzip', Accept: 'application/json' },
+      headers: { 'X-Access-Token': env.GOLEMIO_TOKEN!, 'Accept-Encoding': 'gzip', Accept: 'application/json' }, signal: AbortSignal.timeout(8_000),
     });
     if (!r.ok) throw new Error('Golemio ' + r.status);
     pamet = { at: Date.now(), v: prevod(await r.json()) };

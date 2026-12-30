@@ -130,8 +130,9 @@ export function normalize(raw: unknown, now: number): Spoj[] {
   return keep.map(({ s: { num, sodj, ...s } }) => s).sort((a, b) => a.useky[0].odj - b.useky[0].odj);
 }
 
+const LIMIT_MS = 12_000;   // pomalý zdroj nesmí zdržovat hráče; pak se použijí záložní data nebo hláška
 export async function fetchVozidla(now = Date.now(), fetcher: typeof fetch = fetch): Promise<Spoj[]> {
-  const r = await fetcher(tripsUrl(now), { headers: { 'User-Agent': UA, Referer: REFERER, Accept: 'application/json' } });
+  const r = await fetcher(tripsUrl(now), { headers: { 'User-Agent': UA, Referer: REFERER, Accept: 'application/json' }, signal: AbortSignal.timeout(LIMIT_MS) });
   if (!r.ok) throw new Error('Transitous HTTP ' + r.status);
   return normalize(await r.json(), now);
 }
@@ -195,7 +196,7 @@ export function normalizeBoard(raw: any, now: number): Odjezd[] {
 }
 
 export async function fetchJson(url: string, fetcher: typeof fetch = fetch) {
-  const r = await fetcher(url, { headers: { 'User-Agent': UA, Referer: REFERER, Accept: 'application/json' } });
+  const r = await fetcher(url, { headers: { 'User-Agent': UA, Referer: REFERER, Accept: 'application/json' }, signal: AbortSignal.timeout(LIMIT_MS) });
   if (!r.ok) throw new Error('Transitous HTTP ' + r.status);
   return r.json();
 }
