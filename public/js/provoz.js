@@ -7,12 +7,17 @@ import { decode, route, along, bezVybezku } from './geo.js';
 const OBNOVA = 30_000, VYPADEK = 5 * 60_000;   // po výpadku delším než 5 min ukázkový provoz
 // skutečné GPS polohy vozidel PID přes náš server (/api/gps → Golemio, Operátor ICT); klient Golemio nikdy nevolá přímo
 const GPS_OBNOVA = 15_000, GPS_STARI = 90_000, GPS_PAROVANI_M = 2500, GPS_NA_TRASE_M = 150;
+const GPS_STOJI = 25_000, GPS_STOJI_MAX = 5 * 60_000;   // stejná poloha déle než 25 s = stojí; nejvýš 5 min, pak raději odhad
+const KLOUZANI = 15_000, KLOUZANI_M = 750, PROLNUTI = 500;   // přesun mezi dvěma polohami GPS; zmizení a objevení při velkém rozdílu (2× 500 ms)
 const GPS_OBLAST = '50.59,14.70,49.66,15.62';   // sever, západ, jih, východ – oblast hry (stejná adresa pro všechny → mezipaměť)
 export const tripPID = id => { const m = /PID_(\d+_\d+_\d+)/.exec(String(id || '')); return m ? m[1] : null; };
 export const linkaPID = l => String(l || '').replace(/^MHD\s*/i, '').trim();
 
+// poloha GPS platí 90 s od poslední změny; potvrzeně stojící vozidlo déle
+const platna = (g, t) => t - g.tPrij <= GPS_STARI || (g.klid && t - g.potvr <= GPS_STARI && t - g.tPrij <= GPS_STOJI_MAX);
+
 export class Provoz {
-  constructor(svet) { this.svet = svet; this.list = []; this.stav = 'načítám'; this.cas = 0; this.onChange = () => {}; this.cache = new Map(); this.gps = new Map(); this.gpsPar = new Map(); this.gpsVypnuto = 0; this.gpsOznameno = false; this.hladke = new Map(); this.onGps = () => {}; }
+  constructor(svet) { this.svet = svet; this.list = []; this.stav = 'načítám'; this.cas = 0; this.onChange = () => {}; this.cache = new Map(); this.gps = new Map(); this.gpsPar = new Map(); this.gpsVypnuto = 0; this.gpsOznameno = false; this.hladke = new Map(); this.gpsSamo = new Map(); this.videt = new Map(); this.onGps = () => {}; }
 
   start() {
     const go = () => { if (document.visibilityState === 'visible') this.nacti(); };
@@ -33,9 +38,9 @@ export class Provoz {
       const P = this.svet.proj, prijato = Date.now(), nove = new Map();
       for (const g of j.v) {
         const st = this.gps.get(g.t), x = P.x(g.o), y = P.y(g.a);
-        if (st && st.x === x && st.y === y) { nove.set(g.t, st); continue; }   // stejná poloha – nechat původní čas
-        // plynulý přechod: odkud vozidlo naposledy ukazovala mapa
-        nove.set(g.t, { ...g, typ: g.y, x, y, tPrij: prijato, z: st && st.zobr ? { ...st.zobr, t: prijato } : null });
+        // stejná poloha – nechat původní čas; čerstvá odpověď ji potvrzuje (vozidlo stojí), starší data ze serveru ne
+        if (st && st.x === x && st.y === y) { nove.set(g.t, j.stare ? st : { ...st, d: g.d, s: g.s, potvr: prijato, klid: prijato - st.tPrij >= GPS_STOJI }); continue; }
+        nove.set(g.t, { ...g, typ: g.y, x, y, tPrij: prijato });
       }
       this.gps = nove;
       this.parujGps();
@@ -44,7 +49,13 @@ export class Provoz {
   parujGps() {
     const now = Date.now(), par = new Map(), obsazeno = new Set();
     for (const s of this.list) { const t = tripPID(s.id); if (t && this.gps.has(t)) { par.set(s.id, t); obsazeno.add(t); } }
-    // náhradní párování: stejná linka a nejbližší vozidlo do 2,5 km od odhadu
+    // náhradní párování: vozidlo, které spoji patřilo dosud, zůstává (jinak by poloha přeskakovala mezi vozidly linky)
+    for (const s of this.list) {
+      if (par.has(s.id)) continue;
+      const t = this.gpsPar.get(s.id), g = t && !obsazeno.has(t) && this.gps.get(t), p = g && linkaPID(g.l) === linkaPID(s.linka) && poloha(s, now);
+      if (p && Math.hypot(g.x - p.x, g.y - p.y) < 2 * GPS_PAROVANI_M) { par.set(s.id, t); obsazeno.add(t); }
+    }
+    // jinak stejná linka a nejbližší vozidlo do 2,5 km od odhadu
     const volne = [...this.gps.values()].filter(g => !obsazeno.has(g.t));
     for (const s of this.list) {
       if (par.has(s.id) || !volne.length) continue;
@@ -72,7 +83,7 @@ export class Provoz {
       if (t > u.prij && (i === U.length - 1 || t < U[i + 1].odj)) { odh = { D: cum[i + 1], i, rych: 0, stoji: true, dalsi: U[i + 1] || null }; break; }
     }
     const tr = this.gpsPar.get(s.id), g = tr && this.gps.get(tr);
-    if (g && t - g.tPrij <= GPS_STARI) {
+    if (g && platna(g, t)) {
       // úsek trasy, na který GPS padá; při více možnostech ten nejblíž dosavadní poloze (smyčky, zpáteční jízda po téže silnici)
       const ref = this.hladke.get(s.id)?.D ?? odh?.D;
       let nej = null;
@@ -84,12 +95,12 @@ export class Provoz {
       const gpsZp = g.d != null ? Math.round(g.d / 60) : null;
       if (nej) {
         const u = U[nej.i], rych = u.r.total / Math.max(1, u.prij - u.odj), stoji = g.s === 'at_stop';
-        const D = stoji ? nej.D : Math.min(cum[nej.i + 1], nej.D + rych * Math.max(0, t - g.tPrij));
+        const D = stoji || g.klid ? nej.D : Math.min(cum[nej.i + 1], nej.D + rych * Math.max(0, t - g.tPrij));
         const naKonci = !stoji && D >= cum[nej.i + 1] - 1;
-        return { D, i: nej.i, rych: stoji || naKonci ? 0 : rych, stoji: stoji || naKonci, dalsi: stoji || naKonci ? U[nej.i + 1] || null : u, gps: true, gpsZp, cum };
+        return { D, i: nej.i, rych: stoji || g.klid || naKonci ? 0 : rych, stoji: stoji || naKonci, dalsi: stoji || naKonci ? U[nej.i + 1] || null : u, gps: true, gpsZp, cum };
       }
       // GPS mimo trasu spoje (objížďka): ukázat skutečnou polohu se směrem podle GPS
-      return { mimo: { x: g.x, y: g.y, ...(g.b != null ? { a: (g.b - 90) * Math.PI / 180 } : {}), usek: odh ? U[odh.i] : null, dalsi: odh ? (odh.dalsi ?? U[odh.i]) : null, stoji: g.s === 'at_stop', gps: true, gpsZp } };
+      return { mimo: { ...this.klouzej(g, t), ...(g.b != null ? { a: (g.b - 90) * Math.PI / 180 } : {}), usek: odh ? U[odh.i] : null, dalsi: odh ? (odh.dalsi ?? U[odh.i]) : null, stoji: g.s === 'at_stop', gps: true, gpsZp } };
     }
     return odh && { ...odh, cum };
   }
@@ -104,8 +115,9 @@ export class Provoz {
     const e0 = st ? c.D - st.D : 0;
     // srovnat skokem jen výjimečně: dlouho nepočítáno, cíl o víc než 1,5 km vpředu, nebo vozidlo stojí napřed déle než minutu
     const zdroj = c.gps ? 'gps' : 'odhad';
-    // první GPS poloha opraví odhad hned (zpožděný vlak nemá minutu čekat na trati podle jízdního řádu)
-    if (!st || t - st.t > 10_000 || e0 > 1500 || (st.zdroj === 'odhad' && zdroj === 'gps') || (e0 < -150 && t - (st.ceka || t) > 60_000)) st = { D: c.D, t };
+    // první GPS poloha opraví odhad hned, liší-li se hodně (zpožděný vlak nemá minutu čekat na trati podle jízdního řádu);
+    // malý rozdíl vozidlo plynule dojede. Velké srovnání mapa ukáže jako zmizení a objevení (viz prolni)
+    if (!st || t - st.t > 10_000 || e0 > 1500 || (st.zdroj === 'odhad' && zdroj === 'gps' && (e0 > 400 || e0 < -150)) || (e0 < -150 && t - (st.ceka || t) > 60_000)) st = { D: c.D, t };
     else if (t > st.t) {
       const dt = t - st.t, e = e0, zakl = c.rych;                  // m/ms
       let D;
@@ -183,22 +195,48 @@ export class Provoz {
       const p = this.poloha(s, t);
       if (p) out.push({ v: s, ...p });
     }
-    if (!this.ukazka) out.push(...this.gpsBezSpoje(t));
-    return out;
+    if (this.ukazka) return out;
+    out.push(...this.gpsBezSpoje(t));
+    return this.prolni(out, t);
+  }
+  // velká oprava polohy: vozidlo na starém místě zmizí a na novém se objeví (alfa 1 → 0 → 1), nikdy neskočí
+  prolni(out, t) {
+    const dal = new Map();
+    const res = out.map(q => {
+      const z = this.videt.get(q.v.id), dt = z ? t - z.t : 0;
+      let pr = z && dt < 2000 ? z.pr : null, u = q;
+      if (z && !pr && dt > 0 && dt < 2000 && Math.hypot(q.x - z.q.x, q.y - z.q.y) > 30 + 0.06 * dt) pr = { t0: t, q: z.q };
+      if (pr) {
+        const k = (t - pr.t0) / PROLNUTI;
+        if (k < 1) u = { ...pr.q, v: q.v, alfa: 1 - k };
+        else if (k < 2) u = { ...q, alfa: k - 1 };
+        else pr = null;
+      }
+      dal.set(q.v.id, { t, q, pr });
+      return u;
+    });
+    this.videt = dal;
+    return res;
+  }
+  // plynulý přesun z minulé polohy GPS na novou (vozidla bez trasy); velký rozdíl řeší prolni
+  klouzej(g, t) {
+    let z = this.gpsSamo.get(g.t);
+    if (!z || z.x !== g.x || z.y !== g.y) {
+      const od = z && Math.hypot(z.ted.x - g.x, z.ted.y - g.y) <= KLOUZANI_M ? z.ted : { x: g.x, y: g.y };
+      z = { x: g.x, y: g.y, od, t0: t, ted: od }; this.gpsSamo.set(g.t, z);
+    }
+    const k = Math.min(1, (t - z.t0) / KLOUZANI);
+    return z.ted = { x: z.od.x + (g.x - z.od.x) * k, y: z.od.y + (g.y - z.od.y) * k };
   }
   // vozidla PID s GPS, ke kterým v jízdních řádech hry není spoj: ukázat ve skutečné poloze (bez trasy, bez nastoupení).
   // Vozidlo, které teprve čeká na začátek dalšího spoje (before_track), se nekreslí – jede ještě předchozí spoj.
   gpsBezSpoje(t) {
     const out = [], par = new Set(this.gpsPar.values());
-    this.gpsSamo = this.gpsSamo || new Map();
     for (const g of this.gps.values()) {
-      if (par.has(g.t) || t - g.tPrij > GPS_STARI || /^before_track|^canceled/.test(g.s || '')) continue;
+      if (par.has(g.t) || !platna(g, t) || /^before_track|^canceled/.test(g.s || '')) continue;
       const mhd = /^MHD/i.test(g.l || ''), druh = g.typ === 'train' ? 'vlak' : g.typ === 'bus' ? (mhd ? 'mhd' : 'bus') : null;   // typ = druh vozidla z Golemia (y je souřadnice)
       if (!druh) continue;
-      // plynulý přesun z minulé GPS polohy na novou (3 s), aby vozidlo neskákalo
-      let z = this.gpsSamo.get(g.t);
-      if (!z || z.cil !== g) { const odkud = z ? z.ted : { x: g.x, y: g.y }; z = { cil: g, od: odkud, t0: t, ted: odkud }; this.gpsSamo.set(g.t, z); }
-      const k = Math.min(1, (t - z.t0) / 3000), x = z.od.x + (g.x - z.od.x) * k, y = z.od.y + (g.y - z.od.y) * k; z.ted = { x, y };
+      const { x, y } = this.klouzej(g, t);
       const v = { id: 'gps:' + g.t, linka: mhd ? linkaPID(g.l) : g.l, nazev: '', druh, jenGps: true };
       out.push({ v, x, y, ...(g.b != null ? { a: (g.b - 90) * Math.PI / 180 } : {}), stoji: g.s === 'at_stop', usek: null, dalsi: null, gps: true, gpsZp: g.d != null ? Math.round(g.d / 60) : null });
     }
