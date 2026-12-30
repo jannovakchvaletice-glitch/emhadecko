@@ -481,7 +481,7 @@ export function vytvorVenku({ mapa, svet, ui }) {
     on('vystoupil', dalsiUsek);
     on('cil', () => hotovo());
   }
-  const confirmKonec = () => true;
+  const confirmKonec = () => confirm('Opravdu chceš cestu ukončit?');
 
   // spoj vybraný v jízdním řádu na mapě: rovnou do hry venku (od cesty na zastávku)
   function jedSpojem(spojeni, cil) {
