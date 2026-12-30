@@ -32,3 +32,7 @@ test('sdílení: výpadek sítě je přechodná chyba, špatný klíč nebo adre
     assert.equal(await chyba(async () => new Response(JSON.stringify({ d, t: 1 }))), true);
   } finally { globalThis.fetch = puv; }
 });
+
+test('aktualizace nemaže mezipaměť aplikace (offline by se už neotevřela)', () => {
+  assert.doesNotMatch(cti('public/js/app.js'), /caches\.delete/);
+});

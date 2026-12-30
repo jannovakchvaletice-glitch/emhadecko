@@ -432,7 +432,7 @@ async function start() {
 const novejsi = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 async function aktualizovat() {
   try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) await reg.update(); } catch { /* bez service workeru */ }
-  try { for (const k of await caches.keys()) if (!k.includes('data')) await caches.delete(k); } catch { /* bez mezipaměti */ }
+  // mezipaměť se nemaže: service worker bere aplikaci vždy nejdřív ze sítě a mezipaměť sám přepíše; bez signálu je to jediná kopie
   location.reload();
 }
 let nabidnuto = false;
