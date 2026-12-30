@@ -36,3 +36,11 @@ test('sdílení: výpadek sítě je přechodná chyba, špatný klíč nebo adre
 test('aktualizace nemaže mezipaměť aplikace (offline by se už neotevřela)', () => {
   assert.doesNotMatch(cti('public/js/app.js'), /caches\.delete/);
 });
+
+test('service worker: seznam souborů odpovídá skutečným a obsahuje celou aplikaci', () => {
+  const S = JSON.parse(cti('public/sw.js').match(/const SHELL = (\[[\s\S]*?\]);/)[1].replaceAll("'", '"'));
+  const je = u => existsSync(new URL('../public' + (u.endsWith('/') ? u + 'index.html' : u), import.meta.url));
+  assert.deepEqual(S.filter(u => !je(u)), []);
+  const js = readdirSync(new URL('../public/js/', import.meta.url)).filter(f => f.endsWith('.js')).map(f => '/js/' + f);
+  assert.deepEqual([...js, '/rodic/', '/vyvoj/zmeny.json', '/icon-512.png'].filter(f => !S.includes(f)), []);
+});
