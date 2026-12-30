@@ -13,3 +13,15 @@ test('omezení četnosti: vozidla nespotřebují limit plánování; sdílení m
   for (let i = 0; i < 5; i++) prilisCasto(req('/api/sdileni/' + i, '8.8.8.2'), 5);
   assert.equal(prilisCasto(req('/api/sdileni/jine', '8.8.8.2'), 5), true);
 });
+
+test('vozidla: v okně pro zálohu se do KV zapíše jen jednou za načtení, ne při každém dotazu', async () => {
+  const { onRequestGet: vozidla } = await import('../functions/api/vozidla.ts');
+  const puvF = globalThis.fetch, puvD = Date.now; let zapisu = 0;
+  globalThis.fetch = (async () => new Response('[]')) as typeof fetch;
+  Date.now = () => 600_000 * 3_000_000 + 1000;
+  try {
+    const env = { KV: { get: async () => null, put: async () => { zapisu++; } } };
+    for (let i = 0; i < 25; i++) assert.equal((await vozidla({ request: req('/api/vozidla', '8.8.4.' + i), env } as any)).status, 200);
+  } finally { globalThis.fetch = puvF; Date.now = puvD; }
+  assert.equal(zapisu, 1);
+});

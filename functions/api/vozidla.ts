@@ -10,8 +10,12 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   if (prilisCasto(request, 120)) return moc();
   const now = Date.now();
   try {
-    const body = await sPameti('vozidla', 20_000, async () => ({ t: Date.now(), v: await fetchVozidla() }));
-    if (env.KV && now % 600_000 < 20_000) await env.KV.put('provoz:posledni', JSON.stringify(body)).catch(() => {});
+    const body = await sPameti('vozidla', 20_000, async () => {
+      const b = { t: Date.now(), v: await fetchVozidla() };
+      // jen při skutečném načtení, ne při každém dotazu (bezplatný plán dovoluje 1 000 zápisů denně)
+      if (env.KV && now % 600_000 < 20_000) await env.KV.put('provoz:posledni', JSON.stringify(b)).catch(() => {});
+      return b;
+    });
     return json(body, 200, 20);
   } catch {
     const last = env.KV ? await env.KV.get('provoz:posledni', 'json').catch(() => null) as { t: number } | null : null;
