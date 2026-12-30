@@ -326,12 +326,14 @@ export function vytvorMapu(cv, svet, provoz) {
       if (!sel && !svet.naMape(q.x, q.y)) continue;
       const [sx, sy] = toScreen(q.x, q.y); if (!inView(sx, sy)) continue; n++;
       const st = provoz.ukazka ? null : q.v.druh === 'vlak' ? stylVlaku(q.v, q.x, q.y) : q.v.druh === 'bus' && jePID(q.v) ? PID_BUS : null;
+      ctx.save(); if (q.alfa != null) ctx.globalAlpha = q.alfa;   // zmizení a objevení při velké opravě polohy
       vozidloTvar(q.v.druh, sx, sy, q.a, sel, st);
       if (q.gps) { nGps++; ctx.save(); ctx.strokeStyle = '#1f9d55'; ctx.lineWidth = 2.5; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.arc(sx, sy, 17 + 2 * Math.sin(now / 300), 0, 7); ctx.stroke(); ctx.restore(); }
       if (cam.s > 0.025 || sel) {
         const zp = q.gps && q.gpsZp != null ? q.gpsZp : q.usek ? q.usek.zp : 0;
         label(q.gps ? q.v.linka + ' · GPS' : q.v.linka, sx, sy - 18, { size: 11, pad: 4, bg: st ? st.barva : q.v.druh === 'vlak' ? C.vlak : q.v.druh === 'mhd' ? C.mhd : C.bus, fg: st ? st.text : q.v.druh === 'bus' ? C.ink : '#fff', border: zp >= 3 ? '#c0392b' : C.hneda });
       }
+      ctx.restore();
       hitList.push({ typ: 'v', v: q.v, q, sx, sy, r: 22 });
     }
     M.gpsVZaberu = nGps;

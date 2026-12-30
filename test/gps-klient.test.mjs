@@ -68,8 +68,8 @@ test('GPS vozidlo bez spoje v jízdních řádech se ukáže, čekající na dal
   const b = q.find(x => x.v.linka === '801');
   assert.ok(b.v.jenGps && b.gps && b.v.druh === 'bus' && b.x === 100 && Math.abs(b.a) < 1e-9 && b.gpsZp === 1);
   assert.equal(q.find(x => x.v.linka === '1').v.druh, 'mhd');
-  // nová poloha: přesun plynule, ne skokem
+  // nová poloha: přesun plynule během 15 s (interval GPS), ne skokem
   P.gps.set('2801_183_260905', { ...P.gps.get('2801_183_260905'), x: 400, tPrij: t0 + 15000 });
-  const x1 = P.polohy(t0 + 15000).find(x => x.v.linka === '801').x, x2 = P.polohy(t0 + 16500).find(x => x.v.linka === '801').x, x3 = P.polohy(t0 + 19000).find(x => x.v.linka === '801').x;
+  const x1 = P.polohy(t0 + 15000).find(x => x.v.linka === '801').x, x2 = P.polohy(t0 + 22500).find(x => x.v.linka === '801').x, x3 = P.polohy(t0 + 30000).find(x => x.v.linka === '801').x;
   assert.ok(x1 === 100 && x2 > 200 && x2 < 300 && x3 === 400);
 });

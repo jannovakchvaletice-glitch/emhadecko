@@ -1,6 +1,15 @@
 {
   "verze": [
     {
+      "verze": "1.19",
+      "datum": "2026-12-30",
+      "zmeny": [
+        "Vozidla s GPS na mapě neskáčou: k blízké nové poloze plynule dojedou, při velkém rozdílu na starém místě zmizí a na novém se objeví.",
+        "Vozidla bez spoje v jízdních řádech se mezi polohami GPS posouvají přirozenou rychlostí.",
+        "Stojící vozidlo zůstává na své poloze GPS a poloha nepřeskakuje mezi dvěma vozidly téže linky."
+      ]
+    },
+    {
       "verze": "1.18",
       "datum": "2026-12-30",
       "zmeny": [
