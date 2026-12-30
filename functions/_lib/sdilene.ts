@@ -13,10 +13,12 @@ export async function sPameti<T>(klic: string, ttlMs: number, ziskej: () => Prom
   return v;
 }
 
-// jednoduché omezení počtu požadavků na IP v rámci instance (náhrada rateLimit z Netlify)
+// jednoduché omezení počtu požadavků na IP a adresu API v rámci instance (náhrada rateLimit z Netlify)
 const okna = new Map<string, { t: number; n: number }>();
 export function prilisCasto(req: Request, limit: number, oknoMs = 60_000): boolean {
-  const ip = req.headers.get('cf-connecting-ip') || 'x', now = Date.now();
+  const now = Date.now();
+  // každá adresa má vlastní okno (/api/plan, /api/vozidla…), jinak by si navzájem ubíraly limit
+  const ip = (req.headers.get('cf-connecting-ip') || 'x') + ' ' + new URL(req.url).pathname.split('/').slice(0, 3).join('/');
   const o = okna.get(ip);
   if (!o || now - o.t > oknoMs) { okna.set(ip, { t: now, n: 1 }); if (okna.size > 5000) okna.clear(); return false; }
   return ++o.n > limit;
