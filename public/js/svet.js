@@ -1,5 +1,5 @@
 // Herní svět: načítání mapových dat (přehled + dlaždice), převod do Path2D a vykreslení.
-import { decode, Proj } from './geo.js';
+import { decode, Proj, Znovu } from './geo.js';
 import { C } from './styl.js';
 
 const AREAS = new Set(['A', 'F', 'G', 'Z', 'P', 'I', 'U', 'L', 'b']);
@@ -7,7 +7,7 @@ const DETAIL_FROM = 0.18; // od tohoto měřítka (px na metr) se načítají de
 const MAX_TILES = 80;     // kolik dlaždic držet v paměti
 
 export class Svet {
-  constructor() { this.tiles = new Map(); this.loading = new Set(); this.onChange = () => {}; }
+  constructor() { this.tiles = new Map(); this.loading = new Set(); this.znovu = new Znovu(); this.onChange = () => {}; }
 
   async init() {
     for (const base of ['/data/okres/', '/data/demo-kh/']) {
@@ -78,10 +78,10 @@ export class Svet {
     for (const k of keys) {
       const t = this.tiles.get(k);
       if (t) { t.used = performance.now(); have.push(t); continue; }
-      if (this.loading.has(k) || this.loading.size > 6) continue;
+      if (this.loading.has(k) || this.loading.size > 6 || !this.znovu.smi(k)) continue;
       this.loading.add(k);
-      getJson(this.base + 't/' + k + '.json?v=' + encodeURIComponent(this.meta.vytvoreno || this.meta.v || '')).then(j => { this.tiles.set(k, { p: this.build(j.l), used: performance.now() }); this.trim(); this.onChange(); })
-        .catch(() => {}).finally(() => this.loading.delete(k));
+      getJson(this.base + 't/' + k + '.json?v=' + encodeURIComponent(this.meta.vytvoreno || this.meta.v || '')).then(j => { this.znovu.ok(k); this.tiles.set(k, { p: this.build(j.l), used: performance.now() }); this.trim(); this.onChange(); })
+        .catch(() => this.znovu.chyba(k)).finally(() => this.loading.delete(k));
     }
     return have;
   }

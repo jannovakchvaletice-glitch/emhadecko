@@ -2,7 +2,7 @@
 // (OpenStreetMap), skutečné budovy a silnice, přejezdy (závory / světla / kříž), mosty a tunely (krajina.json).
 // Data se čtou po úsecích trasy (200 m) a jen kolem právě jetého místa; mimo území s mapou vrací „nevím“ (null)
 // a kabina pak kreslí obecnou krajinu jako dřív.
-import { decode } from './geo.js';
+import { decode, Znovu } from './geo.js';
 
 export const PLOCHY = ['A', 'L', 'I', 'U', 'P', 'F', 'G', 'Z'];   // pořadí přednosti při překryvu ploch
 const CESTY = new Set(['M', 'T', 'R', 's', 'f', 'w', 'r', 'y']);
@@ -98,7 +98,8 @@ export function naCare(D, k, p, tol, dir) {
 }
 
 export function vytvorKrajinu(svet, nacti = url => fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })) {
-  const dlazdice = new Map(), nacita = new Set();
+  const dlazdice = new Map(), nacita = new Set(), znovu = new Znovu();
+  let verze = 0;   // zvýší se, když se dodatečně stáhne chybějící část; rozpočítaná krajina trasy se pak přepočítá
   let doplnky, doplnkyStav = 'nic';
   const P = () => svet.proj;
   function klicBodu(x, y) {
@@ -108,25 +109,26 @@ export function vytvorKrajinu(svet, nacti = url => fetch(url).then(r => { if (!r
   // dlaždice: objekt, null (na tomto místě mapa není) nebo undefined (ještě se načítá)
   function dlazdice_(k) {
     if (!svet.tileSet || !svet.tileSet.has(k)) return null;
-    const t = dlazdice.get(k); if (t) { t.pouzito = Date.now(); return t; }
-    if (!nacita.has(k) && nacita.size < 6) {
+    const t = dlazdice.get(k); if (t) { t.pouzito = Date.now(); if (!t.chybi) return t; }
+    if (!nacita.has(k) && nacita.size < 6 && znovu.smi(k)) {
       nacita.add(k);
       nacti(svet.base + 't/' + k + '.json?v=' + encodeURIComponent(svet.meta.vytvoreno || svet.meta.v || ''))
-        .then(j => { dlazdice.set(k, { ...rozeberDlazdici(j.l, P(), j.bi), pouzito: Date.now() }); uklid(); })
-        .catch(() => { dlazdice.set(k, { plochy: {}, cary: [], budovy: [], pouzito: Date.now() }); })
+        .then(j => { if (znovu.ok(k)) verze++; dlazdice.set(k, { ...rozeberDlazdici(j.l, P(), j.bi), pouzito: Date.now() }); uklid(); })
+        .catch(() => { znovu.chyba(k); dlazdice.set(k, { plochy: {}, cary: [], budovy: [], chybi: true, pouzito: Date.now() }); })   // zatím prázdná, stáhne se znovu
         .finally(() => nacita.delete(k));
     }
-    return undefined;
+    return t;
   }
   function uklid() {
     if (dlazdice.size <= MAX_DLAZDIC) return;
     [...dlazdice.entries()].sort((a, b) => a[1].pouzito - b[1].pouzito).slice(0, dlazdice.size - MAX_DLAZDIC).forEach(([k]) => dlazdice.delete(k));
   }
   function nactiDoplnky() {
-    if (doplnkyStav !== 'nic' || !svet.base) return;
-    doplnkyStav = 'nacita';
-    nacti(svet.base + 'krajina.json?v=' + encodeURIComponent(svet.meta.vytvoreno || '')).then(j => { doplnky = pripravDoplnky(j, P()); doplnkyStav = 'ok'; })
-      .catch(() => { doplnkyStav = 'chybi'; });
+    if ((doplnkyStav !== 'nic' && doplnkyStav !== 'chybi') || !svet.base || !znovu.smi('doplnky')) return;
+    if (doplnkyStav === 'nic') doplnkyStav = 'nacita'; else if (nacita.has('doplnky')) return;
+    nacita.add('doplnky');
+    nacti(svet.base + 'krajina.json?v=' + encodeURIComponent(svet.meta.vytvoreno || '')).then(j => { doplnky = pripravDoplnky(j, P()); doplnkyStav = 'ok'; if (znovu.ok('doplnky')) verze++; })
+      .catch(() => { doplnkyStav = 'chybi'; znovu.chyba('doplnky'); }).finally(() => nacita.delete('doplnky'));
   }
   // třída plochy v bodě: písmeno, '-' (nic zvláštního), null (mimo mapu), undefined (data se načítají)
   function tridaBodu(x, y) {
@@ -140,10 +142,13 @@ export function vytvorKrajinu(svet, nacti = url => fetch(url).then(r => { if (!r
   function trasa(T, vlak, bodNa) {
     nactiDoplnky();
     const pasy = new Map(), useky = new Map(), videno = new Set();
+    let mojeVerze = verze;
+    const obnov = () => { nactiDoplnky(); if (mojeVerze !== verze) { mojeVerze = verze; pasy.clear(); useky.clear(); videno.clear(); } };
     const smer = w => { const a = bodNa(T, w - 3), b = bodNa(T, w + 3); const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
     // bod vedle trasy: o > 0 vpravo ve směru jízdy
     const vedle = (w, o) => { const p = bodNa(T, w), [fx, fy] = smer(w); return [p[0] - fy * o, p[1] + fx * o]; };
     function trida(w, o) {
+      if (mojeVerze !== verze) obnov();
       const k = w + '|' + o; if (pasy.has(k)) return pasy.get(k);
       const [x, y] = vedle(w, o), c = tridaBodu(x, y);
       if (c !== undefined) { if (pasy.size > 20000) pasy.clear(); pasy.set(k, c); }
@@ -257,7 +262,7 @@ export function vytvorKrajinu(svet, nacti = url => fetch(url).then(r => { if (!r
       trida,
       vedle,
       // úseky trasy v rozsahu [s0, s1]; nenačtené zatím vynechá (kabina tam kreslí obecnou krajinu)
-      useky(s0, s1) { const out = []; for (let i = Math.floor(Math.max(0, s0) / USEK); i * USEK <= Math.min(T.delka, s1); i++) { const u = usek(i); out.push(u); } return out; },
+      useky(s0, s1) { obnov(); const out = []; for (let i = Math.floor(Math.max(0, s0) / USEK); i * USEK <= Math.min(T.delka, s1); i++) { const u = usek(i); out.push(u); } return out; },
       zname(w) { const u = useky.get(Math.floor(w / USEK)); return !!(u && u.znamo); },
       doplnky: () => doplnkyStav,
     };

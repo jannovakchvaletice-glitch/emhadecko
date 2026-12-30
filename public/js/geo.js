@@ -68,3 +68,11 @@ export function bezVybezku(pts, uhel = 150, sraz = 30, okno = 60) {
   }
   return p;
 }
+
+// Opakování nepovedeného stažení: 3 s, 6 s, 12 s … nejvýš po minutě (společné pro mapu a krajinu v kabině)
+export class Znovu {
+  constructor() { this.m = new Map(); }
+  smi(k) { const z = this.m.get(k); return !z || Date.now() >= z.t; }
+  chyba(k) { const n = (this.m.get(k)?.n || 0) + 1; this.m.set(k, { n, t: Date.now() + Math.min(60_000, 1500 * 2 ** n) }); }
+  ok(k) { return this.m.delete(k); }   // true = předtím se nepovedlo
+}
