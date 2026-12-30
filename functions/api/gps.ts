@@ -19,8 +19,8 @@ const KLIC_CACHE = 'https://emhadecko.online/__cache/gps-v1';
 // oblast hry (jih, západ, sever, východ) → boundingBox Golemio: horní lat, levá lon, dolní lat, pravá lon
 const OBLAST = `${BBOX[2]},${BBOX[1]},${BBOX[0]},${BBOX[3]}`;
 
-let pamet: Snimek | null = null;
-export const _reset = () => { pamet = null; };   // pro testy
+let pamet: Snimek | null = null, pauzaDo = 0;   // pauzaDo: po chybě Golemio chvíli nevolat
+export const _reset = () => { pamet = null; pauzaDo = 0; };   // pro testy
 
 export function prevod(j: any): GV[] {
   const v: GV[] = [];
@@ -42,6 +42,7 @@ export function prevod(j: any): GV[] {
 
 async function vsechny(env: GpsEnv): Promise<{ snimek: Snimek | null; chyba: boolean }> {
   if (pamet && Date.now() - pamet.at < PLATNOST) return { snimek: pamet, chyba: false };
+  if (Date.now() < pauzaDo) return { snimek: pamet, chyba: true };
   const cache = (globalThis as any).caches?.default, ck = new Request(KLIC_CACHE);
   if (cache) {
     try { const c = await cache.match(ck); if (c) { const j = await c.json() as Snimek; if (Date.now() - j.at < PLATNOST_CACHE) { pamet = j; return { snimek: j, chyba: false }; } } } catch { /* bez mezipaměti */ }
@@ -55,6 +56,7 @@ async function vsechny(env: GpsEnv): Promise<{ snimek: Snimek | null; chyba: boo
     if (cache) await cache.put(ck, new Response(JSON.stringify(pamet), { headers: { 'cache-control': 'max-age=30' } })).catch(() => {});
     return { snimek: pamet, chyba: false };
   } catch (e) {
+    pauzaDo = Date.now() + PLATNOST;
     console.error('gps:', String(e));
     return { snimek: pamet, chyba: true };   // poslední známá data (mohou být null)
   }

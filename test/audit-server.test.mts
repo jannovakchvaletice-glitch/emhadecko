@@ -25,3 +25,14 @@ test('vozidla: v okně pro zálohu se do KV zapíše jen jednou za načtení, ne
   } finally { globalThis.fetch = puvF; Date.now = puvD; }
   assert.equal(zapisu, 1);
 });
+
+test('gps: po chybě Golemio se 20 s nevolá znovu', async () => {
+  const { onRequestGet: gps, _reset } = await import('../functions/api/gps.ts');
+  const puvF = globalThis.fetch, puvE = console.error; let volani = 0;
+  globalThis.fetch = (async () => { volani++; return new Response('', { status: 429 }); }) as typeof fetch; console.error = () => {};
+  try {
+    _reset(); const env = { GOLEMIO_TOKEN: 'k' };
+    for (let i = 0; i < 20; i++) assert.equal((await gps({ request: req('/api/gps?bb=51,14,49,16', '8.8.5.' + i), env })).status, 502);
+  } finally { globalThis.fetch = puvF; console.error = puvE; _reset(); }
+  assert.equal(volani, 1);
+});
