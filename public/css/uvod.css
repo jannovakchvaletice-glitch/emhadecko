@@ -1,6 +1,6 @@
 /* emhadecko – úvodní stránka (styl C „kreslená mapa“) */
 @import url(/css/pisma.css);
-:root{--papir:#fbf3df;--karta:#fffbf0;--ink:#4a3628;--hneda:#6b4f3a;--acc:#d9653b;--modra:#3e7cb1;--vlak:#8e5db8;--bus:#f2b134;--zelena:#4aa35a;--seda:#7a6a5a;
+:root{--papir:#fbf3df;--karta:#fffbf0;--ink:#4a3628;--hneda:#6b4f3a;--acc:#b4461f;--modra:#3672a6;--vlak:#8e5db8;--bus:#f2b134;--zelena:#4aa35a;--seda:#7a6a5a;
   --stin:2px 3px 0 rgba(107,79,58,.25);--m1:4px;--m2:8px;--m3:12px;--m4:16px;--m5:24px;--m6:32px;--m7:48px;--r:18px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}

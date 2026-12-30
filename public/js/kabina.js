@@ -812,7 +812,7 @@ export function vytvorKabinu({ svet, provoz, onPokyn }) {
       const tah = stoji ? 0.9 : Math.min(1, kmh / 90);
       ctx.fillStyle = '#2b2b2b'; ctx.beginPath(); ctx.roundRect(vx - R * 0.25, cy - R * 0.7, R * 0.5, R * 1.4, 8); ctx.fill();
       ctx.fillStyle = stoji ? '#d9653b' : '#4aa35a'; ctx.beginPath(); ctx.arc(vx, cy + R * 0.6 - tah * R * 1.2, R * 0.22, 0, 7); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.max(9, Math.round(R * 0.18))}px Nunito, system-ui`; ctx.fillText(stoji ? 'BRZDA' : 'JÍZDA', vx, cy + R * 0.95);
+      ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.max(9, Math.round(R * 0.18))}px Nunito, system-ui`; ctx.fillText(stoji ? 'BRZDA' : 'JÍZDA', vx, cy - R * 0.84)   /* nad pákou; pod ní by popisek zakryl displej */;
     }
     // blinkry (autobus) / návěstidlo (vlak)
     // blinkr jen krátce jako ve skutečnosti: vpravo posledních ~120 m před zastavením, vlevo ~6 s po rozjezdu
