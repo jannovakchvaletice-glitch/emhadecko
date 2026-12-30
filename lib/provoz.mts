@@ -6,7 +6,7 @@ export const BBOX = [49.66, 14.70, 50.59, 15.62] as const;
 // MOTIS podle „zoom“ vybírá, které spoje vrací; 14 je hodnota ověřená v /mapa projektu Stihnu to?
 export const ZOOM = 14;
 export const TRANSITOUS = 'https://api.transitous.org/api/';
-export const UA = 'emhadecko/1.0 (+https://github.com/jannovakchvaletice-glitch/emhadecko; Jan.novak.chvaletice@gmail.com)';
+export const UA = 'emhadecko/1.0 (+https://github.com/jannovakchvaletice-glitch/emhadecko; emhadecko@gmail.com)';
 export const REFERER = 'https://github.com/jannovakchvaletice-glitch/emhadecko';
 
 export type Druh = 'vlak' | 'bus' | 'mhd';

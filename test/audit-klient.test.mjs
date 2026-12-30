@@ -44,3 +44,8 @@ test('service worker: seznam souborů odpovídá skutečným a obsahuje celou ap
   const js = readdirSync(new URL('../public/js/', import.meta.url)).filter(f => f.endsWith('.js')).map(f => '/js/' + f);
   assert.deepEqual([...js, '/rodic/', '/vyvoj/zmeny.json', '/icon-512.png'].filter(f => !S.includes(f)), []);
 });
+
+test('ve sledovaných souborech je jediný kontakt emhadecko@gmail.com', () => {
+  const f = execFileSync('git', ['grep', '-IohE', '[A-Za-z0-9._-]+@gmail\\.com', '--', '.', ':!public/data'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
+  assert.deepEqual([...new Set(f.trim().split('\n'))], ['emhadecko@gmail.com']);
+});

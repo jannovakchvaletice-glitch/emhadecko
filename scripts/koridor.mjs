@@ -10,7 +10,7 @@ import { lineString } from '@turf/helpers';
 const TRATE = [
   { nazev: 'trať Roztoky u Jilemnice – Kolín', z: [50.554512, 15.489874], do: [50.025, 15.2144], sirkaKm: 1.2 },
 ];
-const UA = 'emhadecko/1.0 (+https://github.com/jannovakchvaletice-glitch/emhadecko; Jan.novak.chvaletice@gmail.com)';
+const UA = 'emhadecko/1.0 (+https://github.com/jannovakchvaletice-glitch/emhadecko; emhadecko@gmail.com)';
 const CACHE = new URL('./koridor-trasa.json', import.meta.url);
 
 function decode(s, pr = 6) {

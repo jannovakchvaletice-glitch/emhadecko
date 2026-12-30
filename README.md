@@ -41,7 +41,7 @@ Prohlížeč hráče nevolá Transitous přímo. Všechny dotazy jdou přes funk
 - Mapa: © přispěvatelé [OpenStreetMap](https://www.openstreetmap.org/copyright).
 
 ## Kontakt
-Jan.novak.chvaletice@gmail.com
+emhadecko@gmail.com
 
 ## Licence
 MIT
