@@ -20,3 +20,15 @@ test('import postupu: cizí HTML a chybné typy se zahodí, platný postup zůst
   assert.deepEqual(U.data(), pred);
   assert.throws(() => U.importuj(kod({ body: 1 })));
 });
+
+test('sdílení: výpadek sítě je přechodná chyba, špatný klíč nebo adresa trvalá', async () => {
+  const S = await import('../public/js/sdileni.js'), puv = globalThis.fetch, s = S.novy(), jiny = S.novy();
+  const chyba = async f => { globalThis.fetch = f; try { await S.nacti(s); } catch (e) { return !!e.trvala; } throw new Error('měla nastat chyba'); };
+  try {
+    assert.equal(await chyba(async () => { throw new TypeError('Failed to fetch'); }), false);
+    assert.equal(await chyba(async () => new Response('', { status: 503 })), false);
+    assert.equal(await chyba(async () => new Response('', { status: 404 })), true);
+    const d = await S.sifruj(jiny, { a: 1 });
+    assert.equal(await chyba(async () => new Response(JSON.stringify({ d, t: 1 }))), true);
+  } finally { globalThis.fetch = puv; }
+});

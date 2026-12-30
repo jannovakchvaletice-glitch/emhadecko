@@ -39,8 +39,10 @@ export async function posli(s, obj, konec = false) {
 export async function nacti(s) {
   const r = await fetch(url(s), { cache: 'no-store' });
   if (r.status === 204) return null;
-  if (!r.ok) throw new Error('HTTP ' + r.status);
+  // trvala: odkaz je špatně (nemá smysl to zkoušet znovu); ostatní chyby jsou přechodné (síť, server)
+  if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { trvala: r.status === 400 || r.status === 404 });
   const z = await r.json();
-  return { ...(await desifruj(s, z.d)), prijato: z.t, konec: !!z.konec };
+  let o; try { o = await desifruj(s, z.d); } catch { throw Object.assign(new Error('Nesprávný klíč.'), { trvala: true }); }
+  return { ...o, prijato: z.t, konec: !!z.konec };
 }
 export const smaz = s => fetch(url(s), { method: 'DELETE', keepalive: true }).catch(() => {});

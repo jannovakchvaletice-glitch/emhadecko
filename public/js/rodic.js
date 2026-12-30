@@ -63,7 +63,12 @@ async function nacti() {
     const s = await SD.nacti(sd);
     if (!s) { stav = null; obsah.innerHTML = '<h2>Sdílení neběží</h2><p class="smer">Dítě zatím sdílení nezapnulo, nebo cesta už skončila a data se smazala.</p><p class="pozn">Stránka se sama obnovuje.</p>'; $('pocet').textContent = 'čekám na dítě'; return; }
     stav = s; vykresli();
-  } catch {
+  } catch (e) {
+    if (!e.trvala) {   // výpadek sítě nebo serveru: nechat poslední polohu a zkoušet dál
+      $('pocet').textContent = 'bez připojení – zkouším to znovu';
+      if (!stav) obsah.innerHTML = '<h2>Bez připojení</h2><p class="smer">Stránka se sama obnoví, jakmile bude signál.</p>';
+      return;
+    }
     obsah.innerHTML = '<h2>Nedá se přečíst</h2><p class="smer">Odkaz je neúplný nebo neplatný. Naskenujte znovu QR kód z telefonu dítěte.</p>';
     clearInterval(timer);
   }
