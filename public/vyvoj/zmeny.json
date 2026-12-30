@@ -1,6 +1,16 @@
 {
   "verze": [
     {
+      "verze": "1.20",
+      "datum": "2026-12-30",
+      "zmeny": [
+        "Hra venku: ukončení cesty se nejdřív potvrzuje, takže ji neukončí náhodný dotyk.",
+        "Větší tlačítka, čitelnější barvy a v kabině celý údaj o příští zastávce.",
+        "Chybějící část mapy nebo krajiny v kabině se po obnovení signálu sama stáhne.",
+        "Server zvládne víc hráčů najednou a nečeká bez konce na pomalý zdroj dat."
+      ]
+    },
+    {
       "verze": "1.19",
       "datum": "2026-12-30",
       "zmeny": [
