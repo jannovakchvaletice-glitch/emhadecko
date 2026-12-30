@@ -154,6 +154,13 @@ export class Provoz {
         if (blizko) continue;
         s.chybi = (s.chybi || 0) + 1; nove.push(s); for (const u of s.useky) used.add(u.g);
       }
+      // server odebírá projeté úseky (a někdy je zase přidá): dosavadní vzdálenost přepočítat na nový začátek trasy
+      const stare = new Map(this.ukazka ? [] : this.list.map(s => [s.id, s]));
+      for (const s of nove) {
+        const st = this.hladke.get(s.id), a = stare.get(s.id); if (!st || !a || a === s) continue;
+        const p = posunZacatku(a.useky, s.useky);
+        if (p == null) this.hladke.delete(s.id); else st.D += p;
+      }
       this.list = nove;
       for (const k of this.cache.keys()) if (!used.has(k)) this.cache.delete(k);
       if (this.gps.size) this.parujGps();
@@ -200,6 +207,21 @@ export class Provoz {
     const p = this.poloha(s, t);
     return p ? { v: s, ...p } : null;
   }
+}
+
+// o kolik metrů se liší začátek trasy téhož spoje ve dvou po sobě jdoucích odpovědích (podle společného úseku)
+export function posunZacatku(a, b) {
+  let nej = null, ca = 0;
+  for (const u of a) {
+    let cb = 0;
+    for (const w of b) {
+      const dt = Math.abs(u.odj - w.odj);
+      if (u.z === w.z && u.do === w.do && (!nej || dt < nej.dt)) nej = { dt, posun: cb - ca };
+      cb += w.r.total;
+    }
+    ca += u.r.total;
+  }
+  return nej && nej.posun;
 }
 
 // nejbližší bod trasy k bodu (x, y): vzdálenost od trasy a poloha d podél ní
