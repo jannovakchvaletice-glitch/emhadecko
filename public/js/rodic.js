@@ -92,4 +92,5 @@ async function start() {
   if (!sd) return;
   await nacti(); timer = setInterval(() => { if (document.visibilityState === 'visible') nacti(); }, 15_000);
 }
+window.emhBezi = true;   // všechny soubory se sešly (viz pojistka.js)
 start();

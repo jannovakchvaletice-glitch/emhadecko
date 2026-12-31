@@ -1,6 +1,13 @@
 {
   "verze": [
     {
+      "verze": "1.21",
+      "datum": "2026-12-31",
+      "zmeny": [
+        "Když se hra otevře zrovna při nasazování nové verze a nespustí se, sama se za chvíli načte znovu."
+      ]
+    },
+    {
       "verze": "1.20",
       "datum": "2026-12-30",
       "zmeny": [

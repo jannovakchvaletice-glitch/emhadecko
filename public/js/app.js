@@ -469,4 +469,5 @@ function hlidejAktualizace() {
   setInterval(zkontrolujVerzi, 10 * 60_000);
 }
 window.emhadecko = { svet, provoz, mapa, cam: mapa.cam }; // pro ladění v konzoli
+window.emhBezi = true;   // všechny soubory se sešly (viz pojistka.js)
 start();
